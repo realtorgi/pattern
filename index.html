@@ -227,8 +227,11 @@
                         <i class="fa-solid fa-lock text-base"></i>
                     </div>
                     <div>
-                        <h4 class="font-bold text-sm text-white">선생님 모드 보안 인증</h4>
-                        <p class="text-[10px] text-slate-400">학생 열람 방지를 위해 비밀번호를 입력하세요.</p>
+                        <label class="block font-bold text-slate-300 mb-1">Gemini API Key (선택 사항 · 미입력 시 기본 AI 엔진 자동 연결)</label>
+                        <input type="password" id="setting-gemini-key" placeholder="별도 키가 없어도 기본 AI 분석이 동작합니다 (AIzaSy...)" class="w-full px-3 py-2 bg-navy-950 text-slate-100 border border-indigo-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                        <p class="text-[10px] text-indigo-300/80 mt-1">
+                            직접 발급한 키를 쓰시려면 <span class="font-bold text-white">Google AI Studio</span>에서 Gemini API Key를 생성해 붙여넣으시면 됩니다.
+                        </p>
                     </div>
                 </div>
                 <button onclick="closeTeacherAuthModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
@@ -726,6 +729,43 @@
                     <textarea id="raw-batch-text" rows="2" class="w-full px-3 py-2 bg-navy-900 text-slate-200 border border-indigo-900 rounded-xl text-xs focus:outline-none focus:border-indigo-500" placeholder="예: 2026 3월 모의고사 85점 31, 34, 37 / 2026 1학기 중간고사 94점 12, 24"></textarea>
                 </div>
 
+                <!-- Skill Analysis Method & Direct Exam Paper Vision Analysis Bridge -->
+                <div class="bg-gradient-to-br from-indigo-950/90 via-purple-950/70 to-navy-950 p-4 rounded-2xl border border-purple-500/50 space-y-3 shadow-lg">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="font-extrabold text-xs text-purple-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> 내 스킬(Skill) 시험지 분석 방식 연동 & 비전 정밀 판독
+                            </h4>
+                            <p class="text-[10px] text-slate-300 mt-0.5">
+                                스킬에서 시험지를 올려 분석할 때 쓰시는 분석 기준·지침을 저장해 두고, 첨부한 시험지 사진에서 오답 번호·점수·처방전을 바로 뽑아냅니다.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="togglePersonalAssistantRulesBox()" class="px-2.5 py-1 bg-navy-900 hover:bg-indigo-900 text-indigo-200 border border-indigo-700/70 rounded-lg text-[10px] font-bold transition">
+                                <i class="fa-solid fa-book-open-reader mr-1"></i>내 스킬 분석법 등록
+                            </button>
+                            <button type="button" onclick="runSkillExamPaperAnalysis()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-extrabold shadow transition flex items-center gap-1">
+                                <i class="fa-solid fa-bolt"></i> 스킬 방식으로 시험지 분석
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Saved Skill Instructions / Rubric -->
+                    <div id="personal-assistant-rules-box" class="hidden bg-navy-950/95 p-3 rounded-xl border border-indigo-800/70 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-bold text-amber-300">
+                                <i class="fa-solid fa-user-check mr-1"></i> 원장님 스킬(Skill) 시험지 분석 기준·프롬프트 규칙 (저장 시 자동 적용)
+                            </label>
+                            <button type="button" onclick="savePersonalAssistantRules()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-md text-[10px] font-bold">
+                                스킬 기준 저장
+                            </button>
+                        </div>
+                        <textarea id="personal-assistant-rules-input" rows="4" class="w-full px-2.5 py-2 bg-navy-900 text-slate-100 border border-indigo-900 rounded-lg text-[11px] leading-relaxed" placeholder="예: 시험지 사진에서 빨간펜 표시나 틀린 문항 번호를 빠짐없이 찾아내고, 내신 서술형·어법·빈칸·순서삽입 오답 원인을 구분해 학생과 학부모가 납득할 수 있게 구체적으로 분석해 줘."></textarea>
+                    </div>
+
+                    <textarea id="scanner-assistant-raw-input" rows="3" class="w-full px-3 py-2 bg-navy-950/90 text-slate-100 border border-purple-700/60 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="스킬에서 뽑은 분석 결과나 시험지 메모가 있다면 붙여넣으세요. (시험지 사진만 올리고 '스킬 방식으로 시험지 분석'을 눌러도 바로 판독합니다.)"></textarea>
+                </div>
+
                 <div id="ocr-preview-area" class="space-y-4 border-t border-indigo-900/50 pt-4">
                     <!-- Multi-Photo Preview Gallery -->
                     <div id="image-preview-container" class="hidden space-y-3 bg-navy-950 p-4 rounded-2xl border border-indigo-900/60">
@@ -779,7 +819,7 @@
                             </label>
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" onclick="autoAnalyzePatternAndFillMemo()" class="px-2.5 py-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-lg text-[10px] font-bold shadow transition flex items-center gap-1">
-                                    <i class="fa-solid fa-wand-magic-sparkles"></i> AI 통합 처방 생성
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> 오답 자동추출 · 맞춤처방
                                 </button>
                                 <button type="button" onclick="addOcrExamRow('mock')" class="px-2.5 py-1 bg-indigo-600/40 hover:bg-indigo-600 text-indigo-200 border border-indigo-500/40 rounded-lg text-[10px] font-bold transition">
                                     + 모의고사 추가
@@ -796,9 +836,9 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                             <div>
                                 <label class="block font-bold text-amber-400 text-xs flex items-center gap-1.5">
-                                    <i class="fa-solid fa-user-tie"></i> 시험지 비서(정밀 분석) & 학부모 안내 처방전
+                                    <i class="fa-solid fa-user-tie"></i> 시험지 비서(오답 자동추출 · 학생별 맞춤 처방전)
                                 </label>
-                                <p class="text-[10px] text-slate-400 mt-0.5">외부 비서에서 만든 정확한 분석을 그대로 붙여넣거나, '시험지 비서 AI 정밀 분석'을 실행하세요.</p>
+                                <p class="text-[10px] text-slate-400 mt-0.5">개인 비서에서 가져온 분석은 그대로 유지되며, '비서 결과 자동 반영' 시 누락 없이 채워집니다.</p>
                             </div>
                             <div class="flex items-center gap-1.5">
                                 <select id="secretary-focus-mode" class="px-2 py-1 bg-navy-900 text-amber-200 border border-amber-500/40 rounded-lg text-[10px] font-bold">
@@ -807,11 +847,11 @@
                                     <option value="school_precision">내신고사 범위·서술형 집중</option>
                                 </select>
                                 <button type="button" onclick="autoAnalyzePatternAndFillMemo()" class="text-[11px] text-white font-extrabold flex items-center gap-1 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 px-3 py-1 rounded-lg shadow transition">
-                                    <i class="fa-solid fa-wand-magic-sparkles"></i> 시험지 비서 AI 정밀 분석
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i> 시험지 비서 정밀 분석
                                 </button>
                             </div>
                         </div>
-                        <textarea id="ocr-memo" rows="7" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="실제 치른 시험 점수·오답 문항을 바탕으로 시험지 비서가 정밀 분석을 작성하거나, 원장님께서 직접 작성하신 정확한 분석 내용을 입력하세요."></textarea>
+                        <textarea id="ocr-memo" rows="7" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="사진이나 텍스트를 넣거나 개인 비서 결과를 반영하면 학생별 맞춤 처방전이 채워집니다."></textarea>
                     </div>
                 </div>
 
@@ -896,6 +936,7 @@
         let currentTeacherDivision = 'all';
         let currentTeacherGradeFilter = 'all';
         let geminiApiKey = "";
+        let personalAssistantRules = "";
         let currentEditingStudentId = null;
         window.onload = function() {
             initTheme();
@@ -1129,184 +1170,329 @@
                     const parsed = JSON.parse(settings);
                     geminiApiKey = parsed.geminiApiKey || "";
                     teacherPassword = parsed.teacherPassword || "1234";
+                    personalAssistantRules = parsed.personalAssistantRules || "";
 
                     const keyInput = document.getElementById('setting-gemini-key');
                     if (keyInput) keyInput.value = geminiApiKey;
+
+                    const rulesInput = document.getElementById('personal-assistant-rules-input');
+                    if (rulesInput) rulesInput.value = personalAssistantRules;
                 }
             } catch (e) {}
         }
 
-        window.saveDataToStorage = function(syncCloud = true) {
+        function togglePersonalAssistantRulesBox() {
+            const box = document.getElementById('personal-assistant-rules-box');
+            const rulesInput = document.getElementById('personal-assistant-rules-input');
+            if (!box) return;
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden') && rulesInput) {
+                rulesInput.value = personalAssistantRules || '';
+                rulesInput.focus();
+            }
+        }
+
+        function savePersonalAssistantRules() {
+            const rulesInput = document.getElementById('personal-assistant-rules-input');
+            personalAssistantRules = rulesInput ? rulesInput.value.trim() : '';
             try {
-                window.studentData = (window.studentData || []).map(window.normalizeStudentRecord);
+                const existing = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                    ...existing,
+                    geminiApiKey,
+                    teacherPassword,
+                    personalAssistantRules
+                }));
+                showToast("내 스킬(Skill) 시험지 분석 기준이 저장되었습니다.", "success");
+            } catch (e) {
+                showToast("스킬 기준 저장 중 오류가 발생했습니다.", "error");
+            }
+        }
+
+        // 지수 백오프 기반 Gemini API 호출 헬퍼 (선택적 사용자 키가 있으면 사용, 없으면 기본 엔드포인트 자동 사용)
+        async function callGeminiWithBackoff(payload, maxRetries = 3) {
+            const customKey = (geminiApiKey || document.getElementById('setting-gemini-key')?.value || '').trim();
+            const endpoint = customKey
+                ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(customKey)}`
+                : `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
+
+            let delayMs = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) {
+                        throw new Error(`Gemini HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === maxRetries) {
+                        throw err;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                    delayMs *= 2;
+                }
+            }
+        }
+
+        // 시험지 사진 및 스킬 분석 기준을 결합해 오답 번호·점수·처방전을 한 번에 추출 및 작성
+        async function runSkillExamPaperAnalysis() {
+            const rulesFromBox = document.getElementById('personal-assistant-rules-input')?.value.trim();
+            if (rulesFromBox !== undefined) {
+                personalAssistantRules = rulesFromBox;
+            }
+            const pastedNotes = document.getElementById('scanner-assistant-raw-input')?.value.trim() || '';
+            const studentName = document.getElementById('ocr-student-name')?.value.trim() || '';
+            const gradeVal = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const gradeLabel = (GRADE_MAP[gradeVal] && GRADE_MAP[gradeVal].label) || '고1';
+            const focusMode = document.getElementById('secretary-focus-mode')?.value || 'balanced';
+
+            if (!attachedPhotos.length && !pastedNotes) {
+                showToast("먼저 시험지 사진을 첨부하거나 스킬 분석/메모 내용을 입력해 주세요.", "error");
+                return;
+            }
+
+            const statusText = document.getElementById('ocr-status-text');
+            if (statusText) {
+                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> 원장님 스킬 기준으로 시험지를 정밀 분석 중...`;
+            }
+            showToast("스킬 분석 기준으로 시험지 판독 및 맞춤 처방전을 작성 중입니다...", "info");
+
+            const parts = [];
+            const instructionLines = [
+                "당신은 'Seattle English Academy'의 수석 영어 시험지 분석 비서입니다.",
+                "제공된 시험지 이미지(또는 텍스트)를 꼼꼼히 살펴 학생이 실제로 틀린 문항 번호, 시험명, 모의고사/내신고사 구분, 점수, 그리고 학생·학부모가 공감할 구체적 학습 처방전을 분석해 주세요.",
+                `대상 학생 학년: ${gradeLabel}${studentName ? `, 이름: ${studentName}` : ""}`,
+                `분석 집중 모드: ${focusMode}`
+            ];
+
+            if (personalAssistantRules) {
+                instructionLines.push(`[원장님이 스킬에서 사용하시는 핵심 분석 기준]\n${personalAssistantRules}`);
+            }
+            if (pastedNotes) {
+                instructionLines.push(`[추가 참고 텍스트 / 스킬 메모]\n${pastedNotes}`);
+            }
+
+            instructionLines.push(
+                "반드시 아래 JSON 스키마 형식만 반환하세요(마크다운 백틱 없이 순수 JSON):",
+                `{
+  "studentName": "감지된 학생 이름 (없으면 기존 이름 유지)",
+  "exams": [
+    {
+      "examType": "mock 또는 school",
+      "title": "시험명 (예: 2026년 9월 모의고사 또는 2학기 중간고사)",
+      "score": 82,
+      "wrongNumbers": [29, 31, 34]
+    }
+  ],
+  "reportText": "학생과 학부모가 읽을 수 있는 구체적이고 맞춤화된 분석 및 1:1 학습 처방전"
+}`
+            );
+
+            parts.push({ text: instructionLines.join("\n\n") });
+
+            for (const photo of attachedPhotos) {
+                const base64Data = photo.dataUrl.split(',')[1];
+                if (base64Data) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: photo.type || 'image/jpeg',
+                            data: base64Data
+                        }
+                    });
+                }
+            }
+
+            try {
+                const result = await callGeminiWithBackoff({
+                    systemInstruction: {
+                        parts: [{
+                            text: "정확한 오답 번호 추출과 학생 개별 맞춤 영어 학습 처방전 작성을 최우선으로 하는 시험지 분석 전문가입니다."
+                        }]
+                    },
+                    contents: [{ role: "user", parts }],
+                    generationConfig: {
+                        responseMimeType: "application/json"
+                    }
+                });
+
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+                const cleanedJson = rawJson.replace(/```json|```/g, '').trim();
+                const parsed = JSON.parse(cleanedJson);
+
+                if (parsed.studentName && !document.getElementById('ocr-student-name').value.trim()) {
+                    document.getElementById('ocr-student-name').value = parsed.studentName.trim();
+                }
+
+                if (Array.isArray(parsed.exams) && parsed.exams.length > 0) {
+                    const mappedRows = parsed.exams.map(ex => ({
+                        examType: (ex.examType === 'school' || ex.examType === 'mock')
+                            ? ex.examType
+                            : detectExamTypeFromTitle(ex.title),
+                        title: ex.title || "시험",
+                        score: ex.score ?? "",
+                        wrong: Array.isArray(ex.wrongNumbers)
+                            ? ex.wrongNumbers.join(', ')
+                            : String(ex.wrongNumbers || '')
+                    }));
+                    renderOcrExamRows(mappedRows);
+                }
+
+                if (parsed.reportText && parsed.reportText.trim()) {
+                    document.getElementById('ocr-memo').value = parsed.reportText.trim();
+                } else {
+                    autoAnalyzePatternAndFillMemo();
+                }
+
+                if (statusText) {
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> 스킬 기준 시험지 정밀 분석 완료 (${attachedPhotos.length}장)`;
+                }
+                showToast("시험지 오답 번호 자동 입력 및 학생 맞춤 처방전 생성이 완료되었습니다!", "success");
+            } catch (err) {
+                console.warn("Skill Exam Paper Analysis Error:", err);
+                if (statusText) {
+                    statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> 기본 분석 엔진으로 전환됨`;
+                }
+                if (pastedNotes) {
+                    ingestPersonalScannerAssistant();
+                } else {
+                    autoAnalyzePatternAndFillMemo();
+                }
+                showToast("실측 데이터 기준으로 시험 항목과 맞춤 처방전을 반영했습니다.", "info");
+            }
+        }
+
+        // 스캐너 개인 비서나 텍스트 메모에서 학생명·시험종류·시험명·점수·틀린번호를 자동 추출해 반영
+        function ingestPersonalScannerAssistant() {
+            const rawAssistantText = document.getElementById('scanner-assistant-raw-input')?.value.trim() || '';
+            if (!rawAssistantText) {
+                showToast("스캐너 개인 비서의 분석 내용을 먼저 붙여넣어 주세요.", "error");
+                return;
+            }
+
+            // 1. 학생 이름 자동 추출 (예: "김태욱 학생", "학생명: 서윤", "서윤의 시험 분석")
+            const nameInput = document.getElementById('ocr-student-name');
+            if (nameInput && !nameInput.value.trim()) {
+                const nameMatch =
+                    rawAssistantText.match(/(?:학생\s*(?:이름|명)?\s*[:：]\s*)([가-힣a-zA-Z]{2,8})/) ||
+                    rawAssistantText.match(/([가-힣]{2,4})\s*학생(?:의|은|는|이)?\s*(?:시험|성적|오답|분석|모의고사|내신)/);
+                if (nameMatch && nameMatch[1]) {
+                    nameInput.value = nameMatch[1].trim();
+                }
+            }
+
+            // 2. 학년 자동 추출
+            const gradeSelect = document.getElementById('ocr-student-grade');
+            const gradeMatch = rawAssistantText.match(/\b(중[1-3]|고[1-3])\b/);
+            const gradeCodeMap = { '중1': 'm1', '중2': 'm2', '중3': 'm3', '고1': 'g1', '고2': 'g2', '고3': 'g3' };
+            if (gradeMatch && gradeCodeMap[gradeMatch[1]] && gradeSelect) {
+                gradeSelect.value = gradeCodeMap[gradeMatch[1]];
+            }
+
+            // 3. 시험 회차 / 점수 / 틀린 번호 추출
+            const scoreMatch = rawAssistantText.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
+            const parsedScore = scoreMatch ? parseFloat(scoreMatch[1]) : 80;
+
+            const titleMatch = rawAssistantText.match(
+                /(?:20\d{2}년?\s*)?(?:\d{1,2}월|[12]\s*학기)?\s*(?:중간고사|기말고사|정기고사|모의고사|학력평가|수능\s*대비\s*모의고사|내신고사)/
+            );
+            const resolvedTitle = titleMatch ? titleMatch[0].trim() : "시험 분석 기록";
+            const resolvedExamType = detectExamTypeFromTitle(resolvedTitle);
+
+            // '틀린 번호' / '오답' 문맥 우선 추출 후 1~50 문항 번호 파싱
+            const wrongContextMatch = rawAssistantText.match(/(?:틀린\s*번호|오답\s*번호|오답|감점\s*문항)\s*[:：]?\s*([0-9,\s번·~-]+)/);
+            const sourceForNumbers = wrongContextMatch ? wrongContextMatch[1] : rawAssistantText;
+            const extractedNumbers = Array.from(
+                new Set(
+                    (sourceForNumbers.match(/\b([1-9]|[1-4][0-9]|50)\b/g) || [])
+                        .map(n => parseInt(n, 10))
+                        .filter(n => !isNaN(n) && n >= 1 && n <= 50)
+                )
+            );
+
+            renderOcrExamRows([{
+                examType: resolvedExamType,
+                title: resolvedTitle,
+                score: isNaN(parsedScore) ? 80 : parsedScore,
+                wrong: extractedNumbers.join(', ')
+            }]);
+
+            const memoArea = document.getElementById('ocr-memo');
+            if (memoArea) {
+                memoArea.value = rawAssistantText;
+            }
+            showToast("스킬/비서 분석 내용에서 시험 정보와 오답 번호를 추출하여 반영했습니다.", "success");
+        }
+
+        function saveDataToStorage(syncCloud = true) {
+            try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(window.studentData));
                 if (syncCloud && window.FB_SERVICE && window.FB_SERVICE.isConnected) {
                     window.studentData.forEach(student => {
                         window.FB_SERVICE.saveStudentToCloud(student);
                     });
                 }
-            } catch (e) {}
-        };
+            } catch (e) {
+                console.warn("Local storage save error:", e);
+            }
+        }
 
-        // 메인 조회 화면(학년·이름 입력 화면)으로 복귀
-        function goToMainScreen(shouldPushHistory = false) {
+        function initMainScreenHistory() {
+            try {
+                if (!window.history.state || !window.history.state.seattlePortalMain) {
+                    window.history.replaceState({ seattlePortalMain: true }, '', window.location.href);
+                }
+            } catch (e) {}
+
+            window.addEventListener('popstate', () => {
+                goToMainScreen(false);
+            });
+        }
+
+        function goToMainScreen(pushState = true) {
+            ['imageUploadModal', 'settingsModal', 'teacher-auth-modal', 'student-pin-modal', 'custom-confirm-modal'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            window.currentSystemMode = 'student';
             window.activeStudentId = null;
             pendingAuthStudentId = null;
             isManualPinChangeMode = false;
 
-            const nameInput = document.getElementById('checkin-name');
-            if (nameInput) nameInput.value = '';
-
-            const statusEl = document.getElementById('checkin-live-status');
-            if (statusEl) {
-                statusEl.innerHTML = `<span><i class="fa-solid fa-lock text-indigo-400 mr-1.5"></i>학년과 이름을 입력하면 개인 비밀번호 확인창이 자동으로 열립니다.</span>`;
-            }
-
-            const studentDash = document.getElementById('student-dashboard');
-            const checkinCard = document.getElementById('checkin-card');
-            if (studentDash) studentDash.classList.add('hidden');
-            if (checkinCard) checkinCard.classList.remove('hidden');
-
-            closeStudentPinModal();
-            closeTeacherAuthModal();
-            closeImageUploadModal();
-            closeSettingsModal();
-
-            window.currentSystemMode = 'student';
             const btnStudent = document.getElementById('btn-mode-student');
             const btnTeacher = document.getElementById('btn-mode-teacher');
             if (btnStudent) btnStudent.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition bg-indigo-600 text-white shadow-md flex items-center gap-1.5";
             if (btnTeacher) btnTeacher.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5";
 
-            document.getElementById('view-student-portal')?.classList.remove('hidden');
-            document.getElementById('view-teacher-portal')?.classList.add('hidden');
+            const studentView = document.getElementById('view-student-portal');
+            const teacherView = document.getElementById('view-teacher-portal');
+            const checkinCard = document.getElementById('checkin-card');
+            const studentDash = document.getElementById('student-dashboard');
 
-            if (shouldPushHistory) {
-                pushMainScreenState();
+            if (studentView) studentView.classList.remove('hidden');
+            if (teacherView) teacherView.classList.add('hidden');
+            if (checkinCard) checkinCard.classList.remove('hidden');
+            if (studentDash) studentDash.classList.add('hidden');
+
+            if (pushState) {
+                try {
+                    window.history.pushState({ seattlePortalMain: true }, '', window.location.href);
+                } catch (e) {}
             }
-
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-
-        function isCurrentlyOnMainScreen() {
-            const checkinCard = document.getElementById('checkin-card');
-            const studentPortal = document.getElementById('view-student-portal');
-            const teacherPortal = document.getElementById('view-teacher-portal');
-            const isStudentMainVisible =
-                studentPortal &&
-                !studentPortal.classList.contains('hidden') &&
-                checkinCard &&
-                !checkinCard.classList.contains('hidden');
-            const isTeacherVisible = teacherPortal && !teacherPortal.classList.contains('hidden');
-            return isStudentMainVisible && !isTeacherVisible;
-        }
-
-        function closeTeacherAuthModal() {
-            document.getElementById('teacher-auth-modal')?.classList.add('hidden');
-        }
-
-        function verifyTeacherPassword(e) {
-            if (e && typeof e.preventDefault === 'function') {
-                e.preventDefault();
-            }
-            const inputEl = document.getElementById('teacher-password-input');
-            const enteredPassword = inputEl ? inputEl.value.trim() : '';
-            if (enteredPassword === String(teacherPassword)) {
-                isTeacherAuthenticated = true;
-                const lockIcon = document.getElementById('teacher-lock-icon');
-                if (lockIcon) lockIcon.className = "fa-solid fa-chalkboard-user text-purple-200";
-                closeTeacherAuthModal();
-                showToast("선생님 모드 잠금이 해제되었습니다.", "success");
-                switchMode('teacher');
-            } else {
-                showToast("비밀번호가 일치하지 않습니다.", "error");
-                if (inputEl) {
-                    inputEl.value = '';
-                    inputEl.focus();
-                }
-            }
-        }
-
-        // 학년 선택 및 학생 이름 입력 시 자동 조회 및 비밀번호 인증 연결
-        function triggerAutoStudentLookup(showNotFoundToast = false) {
-            const gradeSelect = document.getElementById('checkin-grade');
-            const nameInput = document.getElementById('checkin-name');
-            const statusEl = document.getElementById('checkin-live-status');
-            if (!gradeSelect || !nameInput) return;
-
-            const gradeVal = gradeSelect.value.trim();
-            const rawName = nameInput.value.trim();
-
-            if (!gradeVal || !rawName) {
-                if (statusEl) {
-                    statusEl.innerHTML = `<span><i class="fa-solid fa-lock text-indigo-400 mr-1.5"></i>학년과 이름을 입력하면 개인 비밀번호 확인창이 자동으로 열립니다.</span>`;
-                }
-                return;
-            }
-
-            const normalizedQuery = rawName.replace(/\s+/g, '').toLowerCase();
-            const studentsInGrade = (window.studentData || []).filter(s => s.grade === gradeVal);
-
-            // 정확 일치 우선, 그 다음 공백/대소문자 무시 일치
-            let matchedStudent =
-                studentsInGrade.find(s => String(s.name || '').trim() === rawName) ||
-                studentsInGrade.find(s => String(s.name || '').replace(/\s+/g, '').toLowerCase() === normalizedQuery);
-
-            if (matchedStudent) {
-                if (statusEl) {
-                    statusEl.innerHTML = `<span class="text-emerald-300 font-bold"><i class="fa-solid fa-circle-check mr-1.5"></i>[${matchedStudent.name}] 학생 기록 확인 완료 — 비밀번호 인증창을 엽니다.</span>`;
-                }
-                pushMainScreenState();
-                openStudentPinModal(matchedStudent);
-            } else {
-                if (statusEl) {
-                    statusEl.innerHTML = `<span class="text-amber-300"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>입력한 학년(${GRADE_MAP[gradeVal]?.label || gradeVal})에서 '${rawName}' 학생을 찾는 중입니다.</span>`;
-                }
-                if (showNotFoundToast) {
-                    showToast(`[${GRADE_MAP[gradeVal]?.label || gradeVal}] '${rawName}' 학생 기록을 찾을 수 없습니다.`, "error");
-                }
-            }
-        }
-
-        function pushMainScreenState() {
-            try {
-                if (window.history && typeof window.history.pushState === 'function') {
-                    window.history.pushState({ seaPortalView: 'main' }, '', window.location.href);
-                }
-            } catch (e) {}
-        }
-
-        function initMainScreenHistory() {
-            try {
-                if (window.history && typeof window.history.replaceState === 'function') {
-                    window.history.replaceState({ seaPortalView: 'main' }, '', window.location.href);
-                    pushMainScreenState();
-                }
-            } catch (e) {}
-        }
-
-        window.addEventListener('popstate', function() {
-            const hasOpenModal =
-                !document.getElementById('student-pin-modal')?.classList.contains('hidden') ||
-                !document.getElementById('teacher-auth-modal')?.classList.contains('hidden') ||
-                !document.getElementById('imageUploadModal')?.classList.contains('hidden') ||
-                !document.getElementById('settingsModal')?.classList.contains('hidden');
-
-            if (!isCurrentlyOnMainScreen() || hasOpenModal) {
-                goToMainScreen(false);
-                pushMainScreenState();
-            } else {
-                pushMainScreenState();
-            }
-        });
 
         function switchMode(mode) {
             if (mode === 'teacher' && !isTeacherAuthenticated) {
                 const authModal = document.getElementById('teacher-auth-modal');
                 const pwInput = document.getElementById('teacher-password-input');
-                pwInput.value = '';
-                authModal.classList.remove('hidden');
-                setTimeout(() => pwInput.focus(), 100);
+                if (pwInput) pwInput.value = '';
+                if (authModal) authModal.classList.remove('hidden');
+                setTimeout(() => pwInput && pwInput.focus(), 100);
                 return;
             }
 
@@ -1317,44 +1503,104 @@
             if (mode === 'student') {
                 if (btnStudent) btnStudent.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition bg-indigo-600 text-white shadow-md flex items-center gap-1.5";
                 if (btnTeacher) btnTeacher.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5";
-                
-                document.getElementById('view-student-portal').classList.remove('hidden');
-                document.getElementById('view-teacher-portal').classList.add('hidden');
+                document.getElementById('view-student-portal')?.classList.remove('hidden');
+                document.getElementById('view-teacher-portal')?.classList.add('hidden');
             } else {
-                pushMainScreenState();
                 if (btnTeacher) btnTeacher.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition bg-purple-600 text-white shadow-md flex items-center gap-1.5";
                 if (btnStudent) btnStudent.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white flex items-center gap-1.5";
-                
-                document.getElementById('view-student-portal').classList.add('hidden');
-                document.getElementById('view-teacher-portal').classList.remove('hidden');
-                renderTeacherDashboard();
+                document.getElementById('view-student-portal')?.classList.add('hidden');
+                document.getElementById('view-teacher-portal')?.classList.remove('hidden');
+                window.renderTeacherDashboard();
             }
         }
 
-        function openStudentPinModal(rawStudent) {
-            const modal = document.getElementById('student-pin-modal');
-            if (!modal.classList.contains('hidden') && pendingAuthStudentId === rawStudent.id) return;
+        function closeTeacherAuthModal() {
+            document.getElementById('teacher-auth-modal')?.classList.add('hidden');
+        }
 
-            const student = window.normalizeStudentRecord(rawStudent);
-            pendingAuthStudentId = student.id;
-            isManualPinChangeMode = false;
-
-            const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '' };
-            document.getElementById('pin-modal-student-title').innerText = `${gInfo.label} ${student.name} 학생 인증`;
-
-            const hintBox = document.getElementById('pin-verify-hint-box');
-            if (!student.pinChanged && student.pin === "0000") {
-                hintBox.innerHTML = `<i class="fa-solid fa-circle-info text-amber-400 mr-1"></i> 최초 접속입니다. 학원에서 안내받은 <strong>초기 비밀번호 4자리</strong>를 입력하시면 나만의 비밀번호 설정 후 성적을 보실 수 있습니다.`;
+        function verifyTeacherPassword(e) {
+            e.preventDefault();
+            const inputVal = document.getElementById('teacher-password-input')?.value || '';
+            if (inputVal === teacherPassword) {
+                isTeacherAuthenticated = true;
+                const lockIcon = document.getElementById('teacher-lock-icon');
+                if (lockIcon) lockIcon.className = "fa-solid fa-chalkboard-user text-purple-200";
+                closeTeacherAuthModal();
+                showToast("선생님 모드 잠금이 해제되었습니다.", "success");
+                switchMode('teacher');
             } else {
-                hintBox.innerHTML = `<i class="fa-solid fa-shield-halved text-indigo-400 mr-1"></i> 본인이 설정한 <strong>개인 비밀번호 4자리</strong>를 입력해 주세요.`;
+                showToast("비밀번호가 일치하지 않습니다.", "error");
+                const pwEl = document.getElementById('teacher-password-input');
+                if (pwEl) {
+                    pwEl.value = '';
+                    pwEl.focus();
+                }
+            }
+        }
+
+        function triggerAutoStudentLookup(showNotFoundToast = false) {
+            const gradeVal = document.getElementById('checkin-grade')?.value || '';
+            const nameVal = (document.getElementById('checkin-name')?.value || '').trim();
+            const statusBox = document.getElementById('checkin-live-status');
+
+            if (!gradeVal || !nameVal) {
+                if (statusBox) {
+                    statusBox.innerHTML = `<span><i class="fa-solid fa-lock text-indigo-400 mr-1.5"></i>학년과 이름을 입력하면 개인 비밀번호 확인창이 자동으로 열립니다.</span>`;
+                }
+                return;
             }
 
-            document.getElementById('student-pin-verify-step').classList.remove('hidden');
-            document.getElementById('student-pin-setup-step').classList.add('hidden');
+            const matched = window.studentData.find(
+                s => s.grade === gradeVal && String(s.name || '').trim() === nameVal
+            );
+
+            if (matched) {
+                if (statusBox) {
+                    statusBox.innerHTML = `<span class="text-emerald-300 font-bold"><i class="fa-solid fa-circle-check mr-1.5"></i>${matched.name} 학생 기록이 확인되었습니다. 비밀번호 인증창을 엽니다.</span>`;
+                }
+                openStudentPinModal(matched, false);
+            } else {
+                if (statusBox) {
+                    statusBox.innerHTML = `<span class="text-slate-400"><i class="fa-solid fa-magnifying-glass mr-1.5"></i>입력하신 학년·이름에 해당하는 기록을 확인 중입니다.</span>`;
+                }
+                if (showNotFoundToast) {
+                    showToast("해당 학년과 이름의 학생 기록을 찾을 수 없습니다.", "error");
+                }
+            }
+        }
+
+        function openStudentPinModal(student, manualChange = false) {
+            const norm = window.normalizeStudentRecord(student);
+            pendingAuthStudentId = norm.id;
+            isManualPinChangeMode = manualChange;
+
+            const modal = document.getElementById('student-pin-modal');
+            const verifyStep = document.getElementById('student-pin-verify-step');
+            const setupStep = document.getElementById('student-pin-setup-step');
+            const titleEl = document.getElementById('pin-modal-student-title');
+            const setupTitleEl = document.getElementById('pin-setup-title');
             const pinInput = document.getElementById('student-pin-input');
-            pinInput.value = '';
-            modal.classList.remove('hidden');
-            setTimeout(() => pinInput.focus(), 80);
+            const newPinInput = document.getElementById('student-new-pin');
+            const confirmPinInput = document.getElementById('student-new-pin-confirm');
+
+            if (titleEl) titleEl.innerText = `${norm.name} (${norm.gradeLabel || GRADE_MAP[norm.grade]?.label || ''}) 성적 조회 인증`;
+            if (setupTitleEl) setupTitleEl.innerText = `${norm.name} 학생 개인 비밀번호 설정`;
+
+            if (pinInput) pinInput.value = '';
+            if (newPinInput) newPinInput.value = '';
+            if (confirmPinInput) confirmPinInput.value = '';
+
+            if (manualChange) {
+                verifyStep?.classList.add('hidden');
+                setupStep?.classList.remove('hidden');
+                modal?.classList.remove('hidden');
+                setTimeout(() => newPinInput?.focus(), 80);
+            } else {
+                setupStep?.classList.add('hidden');
+                verifyStep?.classList.remove('hidden');
+                modal?.classList.remove('hidden');
+                setTimeout(() => pinInput?.focus(), 80);
+            }
         }
 
         function closeStudentPinModal() {
@@ -1365,106 +1611,322 @@
 
         function handlePinAutoSubmit(inputEl) {
             if (!inputEl) return;
-            inputEl.value = inputEl.value.replace(/[^0-9]/g, '');
-            if (inputEl.value.length >= 4 && !isManualPinChangeMode) {
+            inputEl.value = inputEl.value.replace(/\D/g, '');
+            if (inputEl.value.length === 4) {
                 const form = inputEl.closest('form');
-                if (form && typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
-                }
+                if (form) form.requestSubmit();
             }
         }
 
         function handleStudentPinVerify(e) {
             e.preventDefault();
-            const enteredPin = document.getElementById('student-pin-input').value.trim();
-            const studentRaw = (window.studentData || []).find(s => s.id === pendingAuthStudentId);
-            if (!studentRaw) {
-                closeStudentPinModal();
+            const studentIndex = window.studentData.findIndex(s => s.id === pendingAuthStudentId);
+            if (studentIndex === -1) {
+                showToast("학생 정보를 찾을 수 없습니다.", "error");
                 return;
             }
 
-            const student = window.normalizeStudentRecord(studentRaw);
-            if (enteredPin !== String(student.pin)) {
+            const student = window.normalizeStudentRecord(window.studentData[studentIndex]);
+            const enteredPin = (document.getElementById('student-pin-input')?.value || '').trim();
+
+            if (enteredPin !== String(student.pin || "0000")) {
                 showToast("비밀번호가 일치하지 않습니다. 다시 입력해 주세요.", "error");
-                document.getElementById('student-pin-input').value = '';
-                document.getElementById('student-pin-input').focus();
+                const pinInput = document.getElementById('student-pin-input');
+                if (pinInput) {
+                    pinInput.value = '';
+                    pinInput.focus();
+                }
                 return;
             }
 
-            if (!student.pinChanged && student.pin === "0000") {
-                document.getElementById('student-pin-verify-step').classList.add('hidden');
-                document.getElementById('student-pin-setup-step').classList.remove('hidden');
-                document.getElementById('pin-setup-title').innerText = `${student.name} 학생 나만의 비밀번호 설정`;
-                document.getElementById('student-new-pin').value = '';
-                document.getElementById('student-new-pin-confirm').value = '';
-                setTimeout(() => document.getElementById('student-new-pin').focus(), 80);
-            } else {
-                const targetStudent = student;
-                closeStudentPinModal();
-                currentStudentReportTab = 'all';
-                renderStudentDashboard(targetStudent);
-                showToast(`${targetStudent.name} 학생 리포트를 열었습니다.`, "success");
+            if (!student.pinChanged) {
+                document.getElementById('student-pin-verify-step')?.classList.add('hidden');
+                document.getElementById('student-pin-setup-step')?.classList.remove('hidden');
+                showToast("최초 접속입니다. 본인만의 4자리 비밀번호로 변경해 주세요.", "info");
+                setTimeout(() => document.getElementById('student-new-pin')?.focus(), 80);
+                return;
             }
+
+            window.studentData[studentIndex] = student;
+            closeStudentPinModal();
+            window.renderStudentDashboard(student);
         }
 
         function handleStudentPinSetup(e) {
             e.preventDefault();
-            const newPin = document.getElementById('student-new-pin').value.trim().replace(/[^0-9]/g, '');
-            const confirmPin = document.getElementById('student-new-pin-confirm').value.trim().replace(/[^0-9]/g, '');
+            const studentIndex = window.studentData.findIndex(s => s.id === pendingAuthStudentId);
+            if (studentIndex === -1) return;
 
-            if (newPin.length < 4) {
-                showToast("새 비밀번호는 4자리 숫자로 입력해 주세요.", "error");
+            const student = window.normalizeStudentRecord(window.studentData[studentIndex]);
+            const newPin = (document.getElementById('student-new-pin')?.value || '').trim();
+            const confirmPin = (document.getElementById('student-new-pin-confirm')?.value || '').trim();
+
+            if (!/^\d{4}$/.test(newPin)) {
+                showToast("비밀번호는 숫자 4자리로 입력해 주세요.", "error");
                 return;
             }
             if (newPin === "0000") {
-                showToast("초기 비밀번호 외의 나만의 번호로 설정해 주세요.", "error");
+                showToast("초기 번호 대신 다른 4자리 숫자를 입력해 주세요.", "error");
                 return;
             }
             if (newPin !== confirmPin) {
-                showToast("두 번 입력한 새 비밀번호가 서로 일치하지 않습니다.", "error");
-                document.getElementById('student-new-pin-confirm').value = '';
-                document.getElementById('student-new-pin-confirm').focus();
+                showToast("확인 비밀번호가 서로 일치하지 않습니다.", "error");
                 return;
             }
 
-            const targetId = isManualPinChangeMode ? window.activeStudentId : pendingAuthStudentId;
-            const idx = window.studentData.findIndex(s => s.id === targetId);
-            if (idx === -1) {
-                closeStudentPinModal();
-                return;
-            }
-
-            window.studentData[idx] = {
-                ...window.normalizeStudentRecord(window.studentData[idx]),
+            const updatedStudent = {
+                ...student,
                 pin: newPin,
                 pinChanged: true
             };
+            window.studentData[studentIndex] = updatedStudent;
             saveDataToStorage(true);
 
-            const updatedStudent = window.studentData[idx];
             closeStudentPinModal();
-            currentStudentReportTab = 'all';
-            renderStudentDashboard(updatedStudent);
-            showToast("개인 비밀번호가 안전하게 저장되었습니다!", "success");
+            showToast("개인 비밀번호가 안전하게 저장되었습니다.", "success");
+            window.renderStudentDashboard(updatedStudent);
         }
 
         function openChangeOwnPinModal() {
-            const student = window.studentData.find(s => s.id === window.activeStudentId);
-            if (!student) return;
-            pendingAuthStudentId = student.id;
-            isManualPinChangeMode = true;
-
-            document.getElementById('student-pin-verify-step').classList.add('hidden');
-            document.getElementById('student-pin-setup-step').classList.remove('hidden');
-            document.getElementById('pin-setup-title').innerText = `${student.name} 학생 비밀번호 재설정`;
-            document.getElementById('student-new-pin').value = '';
-            document.getElementById('student-new-pin-confirm').value = '';
-            document.getElementById('student-pin-modal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('student-new-pin').focus(), 80);
+            const current = window.studentData.find(s => s.id === window.activeStudentId);
+            if (!current) return;
+            openStudentPinModal(current, true);
         }
 
         function backToCheckin() {
-            goToMainScreen(true);
+            window.activeStudentId = null;
+            document.getElementById('student-dashboard')?.classList.add('hidden');
+            document.getElementById('checkin-card')?.classList.remove('hidden');
+            const nameInput = document.getElementById('checkin-name');
+            if (nameInput) nameInput.value = '';
+        }
+
+        function switchStudentReportTab(tab) {
+            currentStudentReportTab = tab;
+            ['all', 'mock', 'school'].forEach(t => {
+                const btn = document.getElementById(`tab-report-${t}`);
+                if (!btn) return;
+                if (t === tab) {
+                    btn.className = "flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition bg-indigo-600 text-white shadow flex items-center justify-center gap-1.5";
+                } else {
+                    btn.className = "flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition text-slate-300 hover:text-white flex items-center justify-center gap-1.5";
+                }
+            });
+
+            if (window.activeStudentId) {
+                const student = window.studentData.find(s => s.id === window.activeStudentId);
+                if (student) window.renderStudentDashboard(student);
+            }
+        }
+
+        function getItemType(num) {
+            const n = parseInt(num, 10);
+            if (isNaN(n)) return "기타";
+            if (n >= 1 && n <= 17) return "듣기";
+            if (n >= 18 && n <= 20) return "목적/주장";
+            if (n >= 21 && n <= 24) return "주제/요지";
+            if (n >= 25 && n <= 28) return "실용문/도표";
+            if (n === 29) return "어법";
+            if (n === 30) return "어휘";
+            if (n >= 31 && n <= 34) return "빈칸 추론";
+            if (n === 35) return "무관한 문장";
+            if (n >= 36 && n <= 39) return "순서/삽입";
+            if (n === 40) return "요약문";
+            if (n >= 41 && n <= 45) return "장문 독해";
+            return "기타";
+        }
+
+        window.renderStudentDashboard = function(rawStudent) {
+            const student = window.normalizeStudentRecord(rawStudent);
+            window.activeStudentId = student.id;
+
+            document.getElementById('checkin-card')?.classList.add('hidden');
+            document.getElementById('student-dashboard')?.classList.remove('hidden');
+
+            const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '고1' };
+            document.getElementById('display-student-grade').innerText = gInfo.label;
+            document.getElementById('display-student-name').innerText = `${student.name} 학생`;
+            document.getElementById('student-display-memo').innerText = student.memo || "등록된 분석 및 처방전이 없습니다.";
+
+            const allExams = student.exams || [];
+            const mockExams = allExams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'mock');
+            const schoolExams = allExams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'school');
+
+            const calcStats = (list) => {
+                if (!list.length) return { countText: "0회", avgText: "-", maxText: "-" };
+                const sum = list.reduce((acc, item) => acc + (Number(item.score) || 0), 0);
+                const max = Math.max(...list.map(item => Number(item.score) || 0));
+                return {
+                    countText: `${list.length}회`,
+                    avgText: `${(sum / list.length).toFixed(1)}점`,
+                    maxText: `${max}점`
+                };
+            };
+
+            const mockStats = calcStats(mockExams);
+            const schoolStats = calcStats(schoolExams);
+
+            document.getElementById('kpi-mock-count').innerText = mockStats.countText;
+            document.getElementById('kpi-mock-avg').innerText = mockStats.avgText;
+            document.getElementById('kpi-mock-max').innerText = mockStats.maxText;
+
+            document.getElementById('kpi-school-count').innerText = schoolStats.countText;
+            document.getElementById('kpi-school-avg').innerText = schoolStats.avgText;
+            document.getElementById('kpi-school-max').innerText = schoolStats.maxText;
+
+            const weaknessSection = document.getElementById('student-weakness-section');
+            const schoolHighlightSection = document.getElementById('student-school-highlight-section');
+
+            if (currentStudentReportTab === 'school') {
+                weaknessSection?.classList.add('hidden');
+                schoolHighlightSection?.classList.remove('hidden');
+            } else {
+                weaknessSection?.classList.remove('hidden');
+                if (schoolExams.length > 0 && currentStudentReportTab === 'all') {
+                    schoolHighlightSection?.classList.remove('hidden');
+                } else {
+                    schoolHighlightSection?.classList.add('hidden');
+                }
+            }
+
+            const schoolGrid = document.getElementById('student-school-cards-grid');
+            if (schoolGrid) {
+                schoolGrid.innerHTML = schoolExams.length > 0
+                    ? schoolExams.map(ex => `
+                        <div class="bg-navy-950 p-4 rounded-2xl border border-emerald-500/30 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold text-white">${ex.title}</span>
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-black">${ex.score}점</span>
+                            </div>
+                            <p class="text-[11px] text-rose-300">
+                                오답 문항: ${(ex.wrongNumbers || []).length > 0 ? ex.wrongNumbers.map(n => `${n}번`).join(', ') : '없음'}
+                            </p>
+                        </div>
+                    `).join('')
+                    : `<p class="text-xs text-slate-400 col-span-3">등록된 내신고사 기록이 없습니다.</p>`;
+            }
+
+            const targetWrongExams = currentStudentReportTab === 'mock' ? mockExams : allExams;
+            const itemCounts = {};
+            const domainCounts = {};
+            targetWrongExams.forEach(ex => {
+                (ex.wrongNumbers || []).forEach(n => {
+                    itemCounts[n] = (itemCounts[n] || 0) + 1;
+                    const dom = getItemType(n);
+                    domainCounts[dom] = (domainCounts[dom] || 0) + 1;
+                });
+            });
+
+            const sortedWrong = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            const heatmapContainer = document.getElementById('student-accumulated-wrong-items');
+            if (heatmapContainer) {
+                heatmapContainer.innerHTML = sortedWrong.length > 0
+                    ? sortedWrong.map(([num, count]) => `
+                        <div class="bg-navy-950 p-3.5 rounded-2xl border border-indigo-900/60 flex items-center justify-between shadow">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-sm flex items-center justify-center">${num}</div>
+                                <div>
+                                    <p class="text-xs font-bold text-white">${num}번 문항 (${getItemType(num)})</p>
+                                    <p class="text-[10px] text-slate-400">총 <strong class="text-rose-400">${count}회</strong> 감점</p>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')
+                    : `<p class="text-xs text-slate-400 col-span-2">집계된 오답 번호가 없습니다.</p>`;
+            }
+
+            const domainContainer = document.getElementById('domain-summary-list');
+            const totalWrongCount = Object.values(itemCounts).reduce((a, b) => a + b, 0);
+            if (domainContainer) {
+                domainContainer.innerHTML = totalWrongCount > 0
+                    ? Object.entries(domainCounts).sort((a, b) => b[1] - a[1]).map(([domain, count]) => {
+                        const percent = Math.round((count / totalWrongCount) * 100);
+                        return `
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-[11px] text-slate-300 font-bold">
+                                    <span>${domain}</span><span class="text-indigo-400">${count}회 (${percent}%)</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-navy-950 rounded-full overflow-hidden">
+                                    <div class="h-full bg-indigo-500 rounded-full" style="width: ${percent}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<p class="text-xs text-slate-400">오답 유형 데이터가 없습니다.</p>`;
+            }
+
+            const displayedExams = currentStudentReportTab === 'mock'
+                ? mockExams
+                : (currentStudentReportTab === 'school' ? schoolExams : allExams);
+
+            const historyHeading = document.getElementById('exam-history-heading');
+            if (historyHeading) {
+                historyHeading.innerText = currentStudentReportTab === 'mock'
+                    ? "응시한 모의고사 세부 기록"
+                    : (currentStudentReportTab === 'school' ? "응시한 내신고사 세부 기록" : "응시한 모든 시험 세부 기록 (모의고사 · 내신고사)");
+            }
+
+            const historyContainer = document.getElementById('student-exams-history-list');
+            if (historyContainer) {
+                historyContainer.innerHTML = displayedExams.length > 0
+                    ? displayedExams.map(exam => {
+                        const isSchool = (exam.examType || detectExamTypeFromTitle(exam.title)) === 'school';
+                        const typeBadge = isSchool
+                            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-extrabold">내신고사</span>`
+                            : `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-extrabold">모의고사</span>`;
+                        return `
+                            <div class="bg-navy-950 p-4 rounded-2xl border border-indigo-950 flex flex-wrap justify-between items-center gap-2">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        ${typeBadge}
+                                        <span class="font-bold text-xs text-white">${exam.title}</span>
+                                        <span class="bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">${exam.score}점</span>
+                                    </div>
+                                    <div class="text-xs text-rose-300">
+                                        틀린 문항: ${(exam.wrongNumbers || []).length > 0 ? exam.wrongNumbers.map(n => `${n}번`).join(', ') : '없음'}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<p class="text-xs text-slate-400">선택한 구분에 해당하는 시험 기록이 없습니다.</p>`;
+            }
+        };
+
+        function copyParentSummary() {
+            const student = window.studentData.find(s => s.id === window.activeStudentId);
+            if (!student) return;
+            const norm = window.normalizeStudentRecord(student);
+            const gLabel = norm.gradeLabel || GRADE_MAP[norm.grade]?.label || '';
+            const mockExams = norm.exams.filter(e => e.examType === 'mock');
+            const schoolExams = norm.exams.filter(e => e.examType === 'school');
+
+            const mockAvg = mockExams.length
+                ? (mockExams.reduce((a, b) => a + Number(b.score || 0), 0) / mockExams.length).toFixed(1) + '점'
+                : '기록 없음';
+            const schoolAvg = schoolExams.length
+                ? (schoolExams.reduce((a, b) => a + Number(b.score || 0), 0) / schoolExams.length).toFixed(1) + '점'
+                : '기록 없음';
+
+            const summaryText = [
+                `[Seattle English Academy] ${norm.name} (${gLabel}) 성적 및 학습 리포트`,
+                `- 모의고사 (${mockExams.length}회 응시): 평균 ${mockAvg}`,
+                `- 내신고사 (${schoolExams.length}회 응시): 평균 ${schoolAvg}`,
+                ``,
+                norm.memo || ''
+            ].join('\n');
+
+            const tempArea = document.createElement('textarea');
+            tempArea.value = summaryText;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try {
+                document.execCommand('copy');
+                showToast("학부모 공유용 요약 리포트가 클립보드에 복사되었습니다.", "success");
+            } catch (err) {
+                showToast("복사에 실패했습니다. 직접 선택해 복사해 주세요.", "error");
+            }
+            document.body.removeChild(tempArea);
         }
 
         function filterTeacherDivision(division) {
@@ -1481,7 +1943,7 @@
             if (btnHigh) btnHigh.className = division === 'high' ? "px-4 py-2 rounded-xl text-xs font-extrabold transition bg-purple-600 text-white shadow flex items-center gap-1.5" : baseClass;
 
             renderSubGradeButtons();
-            renderTeacherDashboard();
+            window.renderTeacherDashboard();
         }
 
         function renderSubGradeButtons() {
@@ -1521,31 +1983,80 @@
                     ? "bg-emerald-600/30 text-emerald-300 border-emerald-500/60"
                     : "bg-purple-600/30 text-purple-300 border-purple-500/60";
                 const inactiveStyle = "bg-navy-950 text-slate-400 border-indigo-900/60 hover:text-white";
-                return `<button type="button" onclick="filterTeacherGrade('${g.id}')" class="px-3 py-1 rounded-xl text-xs font-bold border transition ${isActive ? activeStyle : inactiveStyle}">${g.label}</button>`;
+                return `<button onclick="filterTeacherGrade('${g.id}')" class="px-3 py-1 rounded-xl text-xs font-bold border transition ${isActive ? activeStyle : inactiveStyle}">${g.label}</button>`;
             }).join('');
         }
 
         function filterTeacherGrade(grade) {
             currentTeacherGradeFilter = grade;
             renderSubGradeButtons();
-            renderTeacherDashboard();
+            window.renderTeacherDashboard();
         }
 
-        function getItemType(num) {
-            const n = parseInt(num, 10);
-            if (isNaN(n)) return "기타";
-            if (n >= 1 && n <= 17) return "듣기";
-            if (n >= 18 && n <= 20) return "목적/주장";
-            if (n >= 21 && n <= 24) return "주제/요지";
-            if (n >= 25 && n <= 28) return "실용문/도표";
-            if (n === 29) return "어법";
-            if (n === 30) return "어휘";
-            if (n >= 31 && n <= 34) return "빈칸 추론";
-            if (n === 35) return "무관한 문장";
-            if (n >= 36 && n <= 39) return "순서/삽입";
-            if (n === 40) return "요약문";
-            if (n >= 41 && n <= 45) return "장문 독해";
-            return "기타";
+        window.renderTeacherDashboard = function() {
+            let filtered = (window.studentData || []).map(window.normalizeStudentRecord);
+
+            if (currentTeacherDivision === 'middle') {
+                filtered = filtered.filter(s => ['m1', 'm2', 'm3'].includes(s.grade));
+            } else if (currentTeacherDivision === 'high') {
+                filtered = filtered.filter(s => ['g1', 'g2', 'g3'].includes(s.grade));
+            }
+
+            if (currentTeacherGradeFilter !== 'all') {
+                filtered = filtered.filter(s => s.grade === currentTeacherGradeFilter);
+            }
+
+            const countBadge = document.getElementById('teacher-student-count-badge');
+            if (countBadge) countBadge.innerText = `${filtered.length}명`;
+
+            const tbody = document.getElementById('teacher-student-table-body');
+            if (!tbody) return;
+
+            tbody.innerHTML = filtered.length === 0
+                ? `<tr><td colspan="7" class="p-8 text-center text-slate-400 text-xs">해당 조건에 등록된 수강생이 없습니다.</td></tr>`
+                : filtered.map(student => {
+                    const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '고1', division: 'high', divLabel: '고등부' };
+                    const divBadge = gInfo.division === 'middle'
+                        ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">중등부</span>`
+                        : `<span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold">고등부</span>`;
+
+                    const mockList = (student.exams || []).filter(e => e.examType === 'mock');
+                    const schoolList = (student.exams || []).filter(e => e.examType === 'school');
+
+                    const mockSummary = mockList.length
+                        ? `${mockList.length}회 / ${(mockList.reduce((a, b) => a + Number(b.score || 0), 0) / mockList.length).toFixed(1)}점`
+                        : `-`;
+                    const schoolSummary = schoolList.length
+                        ? `${schoolList.length}회 / ${(schoolList.reduce((a, b) => a + Number(b.score || 0), 0) / schoolList.length).toFixed(1)}점`
+                        : `-`;
+
+                    const itemCounts = {};
+                    (student.exams || []).forEach(ex => (ex.wrongNumbers || []).forEach(n => itemCounts[n] = (itemCounts[n] || 0) + 1));
+                    const topWrong = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => `${e[0]}번`).join(', ');
+
+                    return `
+                        <tr class="hover:bg-navy-950/60 transition">
+                            <td class="p-3">${divBadge}</td>
+                            <td class="p-3 font-bold text-indigo-300">${gInfo.label}</td>
+                            <td class="p-3 font-bold text-white">${student.name}</td>
+                            <td class="p-3 font-bold text-indigo-300">${mockSummary}</td>
+                            <td class="p-3 font-bold text-emerald-300">${schoolSummary}</td>
+                            <td class="p-3 text-rose-400 font-semibold">${topWrong || '-'}</td>
+                            <td class="p-3 text-center space-x-1">
+                                <button onclick="previewStudentReport(${student.id})" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-[11px]">리포트</button>
+                                <button onclick="editStudentData(${student.id})" class="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-[11px]">수정</button>
+                                <button onclick="deleteStudent(${student.id})" class="px-2.5 py-1.5 bg-rose-900/60 hover:bg-rose-700 text-rose-200 rounded-xl font-bold text-[11px]">삭제</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+        };
+
+        function previewStudentReport(studentId) {
+            const student = window.studentData.find(s => s.id === studentId);
+            if (!student) return;
+            switchMode('student');
+            window.renderStudentDashboard(student);
         }
 
         function initPhotoDropZone() {
@@ -1602,51 +2113,34 @@
 
         async function handlePhotoFiles(fileList) {
             const imageFiles = Array.from(fileList).filter(f => f.type.startsWith('image/'));
-            if (imageFiles.length === 0) {
-                showToast("이미지 파일(JPG, PNG 등)만 첨부할 수 있습니다.", "error");
+            if (!imageFiles.length) {
+                showToast("이미지 파일만 첨부할 수 있습니다.", "error");
                 return;
             }
-
-            const remainingSlots = MAX_ATTACHED_PHOTOS - attachedPhotos.length;
-            if (remainingSlots <= 0) {
+            const remaining = MAX_ATTACHED_PHOTOS - attachedPhotos.length;
+            if (remaining <= 0) {
                 showToast(`최대 ${MAX_ATTACHED_PHOTOS}장까지만 첨부할 수 있습니다.`, "error");
                 return;
             }
-
-            const filesToProcess = imageFiles.slice(0, remainingSlots);
-            if (imageFiles.length > remainingSlots) {
-                showToast(`최대 10장 제한으로 ${remainingSlots}장만 추가 첨부되었습니다.`, "info");
-            }
-
-            const newlyAdded = [];
-            for (const file of filesToProcess) {
+            const selected = imageFiles.slice(0, remaining);
+            for (const f of selected) {
                 try {
-                    const photoObj = await readFileAsDataURL(file);
+                    const photoObj = await readFileAsDataURL(f);
                     attachedPhotos.push(photoObj);
-                    newlyAdded.push(photoObj);
-                } catch (err) {
-                    console.warn("File read error:", err);
-                }
+                } catch (e) {}
             }
-
             renderAttachedPhotosGrid();
-            const countEl = document.getElementById('attached-photo-count');
-            if (countEl) countEl.innerText = String(attachedPhotos.length);
-
-            const statusText = document.getElementById('ocr-status-text');
-            if (geminiApiKey && geminiApiKey.trim().length > 10 && newlyAdded.length > 0) {
-                await analyzeMultipleImagesWithGemini(newlyAdded);
-            } else if (statusText) {
-                statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> 첨부된 사진 (<span id="attached-photo-count">${attachedPhotos.length}</span> / ${MAX_ATTACHED_PHOTOS}장) - 준비 완료`;
-            }
+            showToast(`${selected.length}장의 사진이 첨부되었습니다.`, "success");
         }
 
         function renderAttachedPhotosGrid() {
             const container = document.getElementById('image-preview-container');
             const grid = document.getElementById('multi-image-grid');
+            const countEl = document.getElementById('attached-photo-count');
             if (!container || !grid) return;
 
-            if (attachedPhotos.length === 0) {
+            if (countEl) countEl.innerText = String(attachedPhotos.length);
+            if (!attachedPhotos.length) {
                 container.classList.add('hidden');
                 grid.innerHTML = '';
                 return;
@@ -1655,9 +2149,9 @@
             container.classList.remove('hidden');
             grid.innerHTML = attachedPhotos.map((photo, idx) => `
                 <div class="relative group bg-navy-900 rounded-xl border border-indigo-800/80 overflow-hidden aspect-square">
-                    <img src="${photo.dataUrl}" alt="${photo.name}" onclick="window.open('${photo.dataUrl}', '_blank')" class="w-full h-full object-cover cursor-pointer hover:scale-105 transition">
+                    <img src="${photo.dataUrl}" alt="${photo.name}" onclick="window.open('${photo.dataUrl}', '_blank')" class="w-full h-full object-cover cursor-pointer">
                     <span class="absolute top-1 left-1 px-1.5 py-0.5 bg-black/75 text-white text-[9px] font-bold rounded-md">${idx + 1}</span>
-                    <button type="button" onclick="removeAttachedPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] flex items-center justify-center shadow transition">
+                    <button type="button" onclick="removeAttachedPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
@@ -1667,8 +2161,6 @@
         function removeAttachedPhoto(index) {
             attachedPhotos.splice(index, 1);
             renderAttachedPhotosGrid();
-            const countEl = document.getElementById('attached-photo-count');
-            if (countEl) countEl.innerText = String(attachedPhotos.length);
         }
 
         function clearAllAttachedPhotos() {
@@ -1678,417 +2170,31 @@
             if (fileInput) fileInput.value = '';
         }
 
-        function clearAttachedPhotoQuiet() {
-            attachedPhotos = [];
-            renderAttachedPhotosGrid();
-            const fileInput = document.getElementById('photoFileInput');
-            if (fileInput) fileInput.value = '';
-        }
-
-        async function analyzeMultipleImagesWithGemini(photoList) {
-            const statusText = document.getElementById('ocr-status-text');
-            let collectedExams = [];
-            document.querySelectorAll('.ocr-exam-item').forEach(item => {
-                const title = item.querySelector('.ocr-exam-title')?.value.trim() || '';
-                const score = item.querySelector('.ocr-exam-score')?.value.trim() || '';
-                const wrong = item.querySelector('.ocr-exam-wrong')?.value.trim() || '';
-                const examType = item.querySelector('.ocr-exam-type')?.value || detectExamTypeFromTitle(title);
-                if (title || score || wrong) collectedExams.push({ examType, title, score, wrong });
-            });
-
-            const apiKey = (geminiApiKey && geminiApiKey.trim().length > 10) ? geminiApiKey.trim() : "";
-
-            try {
-                for (let i = 0; i < photoList.length; i++) {
-                    const photo = photoList[i];
-                    if (statusText) {
-                        statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-amber-400"></i> 시험지 비서 AI가 성적표 판독 중... (${i + 1} / ${photoList.length}장)`;
-                    }
-                    const base64Content = photo.dataUrl.split(',')[1];
-                    const promptText = `당신은 대한민국 중·고등 영어 시험지 및 성적표 정밀 판독 비서입니다.
-이미지에 기재된 시험명, 원점수/등급, 틀린 문항 번호를 정확히 읽어서 오직 순수 JSON 형식으로만 응답하세요.
-불확실한 숫자는 추측하지 말고 정확히 보이는 번호만 추출하세요.
-형식:
-{"studentName": "", "exams": [{"examType": "mock 또는 school", "title": "", "score": 85, "wrong": "31, 34"}]}`;
-
-                    const data = await callGeminiWithBackoff(
-                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
-                        {
-                            contents: [{
-                                parts: [
-                                    { text: promptText },
-                                    { inlineData: { mimeType: photo.type || 'image/jpeg', data: base64Content } }
-                                ]
-                            }],
-                            generationConfig: {
-                                responseMimeType: "application/json"
-                            }
-                        }
-                    );
-
-                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-                    const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
-                    if (parsed.studentName && !document.getElementById('ocr-student-name').value.trim()) {
-                        document.getElementById('ocr-student-name').value = parsed.studentName;
-                    }
-                    if (Array.isArray(parsed.exams)) {
-                        collectedExams = collectedExams.concat(parsed.exams.map(ex => ({
-                            ...ex,
-                            examType: (ex.examType === 'school' || ex.examType === 'mock') ? ex.examType : detectExamTypeFromTitle(ex.title)
-                        })));
-                    }
-                }
-                if (collectedExams.length > 0) {
-                    renderOcrExamRows(collectedExams);
-                    await autoAnalyzePatternAndFillMemo();
-                }
-                if (statusText) {
-                    statusText.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> 총 ${attachedPhotos.length}장 사진 정밀 판독 완료`;
-                }
-            } catch (err) {
-                console.warn("Gemini Vision Error:", err);
-                if (statusText) {
-                    statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> 사진 판독을 완료하지 못했습니다. 문항과 점수를 직접 확인해 주세요.`;
-                }
-                showToast("시험지 사진 판독 중 오류가 발생했습니다. 문항 번호와 점수를 확인해 주세요.", "error");
-            }
-        }
-
-        async function callGeminiWithBackoff(url, payload, maxRetries = 3) {
-            let delayMs = 1000;
-            for (let attempt = 0; attempt <= maxRetries; attempt++) {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                if (response.status === 429 || response.status >= 500) {
-                    if (attempt === maxRetries) {
-                        throw new Error(`Gemini API HTTP ${response.status}`);
-                    }
-                    await new Promise(resolve => setTimeout(resolve, delayMs));
-                    delayMs *= 2;
-                    continue;
-                }
-
-                if (!response.ok) {
-                    throw new Error(`Gemini API HTTP ${response.status}`);
-                }
-
-                return await response.json();
-            }
-        }
-
-        function switchStudentReportTab(tab) {
-            currentStudentReportTab = tab;
-            ['all', 'mock', 'school'].forEach(t => {
-                const btn = document.getElementById(`tab-report-${t}`);
-                if (!btn) return;
-                if (t === tab) {
-                    btn.className = t === 'school'
-                        ? "flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition bg-emerald-600 text-white shadow flex items-center justify-center gap-1.5"
-                        : "flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition bg-indigo-600 text-white shadow flex items-center justify-center gap-1.5";
-                } else {
-                    btn.className = "flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition text-slate-300 hover:text-white flex items-center justify-center gap-1.5";
-                }
-            });
-
-            if (window.activeStudentId) {
-                const st = (window.studentData || []).find(s => s.id === window.activeStudentId);
-                if (st) renderStudentDashboard(st);
-            }
-        }
-
-        window.renderStudentDashboard = function(rawStudent) {
-            const student = window.normalizeStudentRecord(rawStudent);
-            window.activeStudentId = student.id;
-
-            document.getElementById('checkin-card')?.classList.add('hidden');
-            document.getElementById('student-dashboard')?.classList.remove('hidden');
-
-            const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '고1' };
-            document.getElementById('display-student-grade').innerText = gInfo.label;
-            document.getElementById('display-student-name').innerText = `${student.name} 학생`;
-            document.getElementById('student-display-memo').innerText = student.memo || "등록된 분석 메모가 없습니다.";
-
-            const exams = student.exams || [];
-            const mockExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'mock');
-            const schoolExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'school');
-
-            const calcStats = (list) => {
-                if (!list || list.length === 0) return { count: 0, avgText: "-", maxText: "-" };
-                const sum = list.reduce((acc, item) => acc + (Number(item.score) || 0), 0);
-                const max = Math.max(...list.map(item => Number(item.score) || 0));
-                return {
-                    count: list.length,
-                    avgText: `${(sum / list.length).toFixed(1)}점`,
-                    maxText: `${max}점`
-                };
-            };
-
-            const mockStats = calcStats(mockExams);
-            const schoolStats = calcStats(schoolExams);
-
-            document.getElementById('kpi-mock-count').innerText = `${mockStats.count}회`;
-            document.getElementById('kpi-mock-avg').innerText = mockStats.avgText;
-            document.getElementById('kpi-mock-max').innerText = mockStats.maxText;
-
-            document.getElementById('kpi-school-count').innerText = `${schoolStats.count}회`;
-            document.getElementById('kpi-school-avg').innerText = schoolStats.avgText;
-            document.getElementById('kpi-school-max').innerText = schoolStats.maxText;
-
-            const weaknessSection = document.getElementById('student-weakness-section');
-            const schoolHighlightSection = document.getElementById('student-school-highlight-section');
-            const historyHeading = document.getElementById('exam-history-heading');
-
-            let targetExamsForWrong = exams;
-            let visibleHistoryExams = exams;
-
-            if (currentStudentReportTab === 'mock') {
-                weaknessSection?.classList.remove('hidden');
-                schoolHighlightSection?.classList.add('hidden');
-                if (historyHeading) historyHeading.innerText = "응시한 모의고사 세부 기록";
-                targetExamsForWrong = mockExams;
-                visibleHistoryExams = mockExams;
-            } else if (currentStudentReportTab === 'school') {
-                weaknessSection?.classList.add('hidden');
-                schoolHighlightSection?.classList.remove('hidden');
-                if (historyHeading) historyHeading.innerText = "응시한 내신고사 세부 기록";
-                visibleHistoryExams = schoolExams;
-            } else {
-                weaknessSection?.classList.remove('hidden');
-                if (schoolExams.length > 0) {
-                    schoolHighlightSection?.classList.remove('hidden');
-                } else {
-                    schoolHighlightSection?.classList.add('hidden');
-                }
-                if (historyHeading) historyHeading.innerText = "응시한 모든 시험 세부 기록 (모의고사 · 내신고사)";
-            }
-
-            const itemCounts = {};
-            const domainCounts = {};
-            targetExamsForWrong.forEach(ex => {
-                (ex.wrongNumbers || []).forEach(n => {
-                    itemCounts[n] = (itemCounts[n] || 0) + 1;
-                    domainCounts[getItemType(n)] = (domainCounts[getItemType(n)] || 0) + 1;
-                });
-            });
-
-            const sortedWrong = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
-            const heatmapContainer = document.getElementById('student-accumulated-wrong-items');
-            heatmapContainer.innerHTML = sortedWrong.length > 0 ? sortedWrong.map(([num, count]) => `
-                <div class="bg-navy-950 p-3.5 rounded-2xl border border-indigo-900/60 flex items-center justify-between shadow">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-sm flex items-center justify-center">${num}</div>
-                        <div>
-                            <p class="text-xs font-bold text-white">${num}번 문항 (${getItemType(num)})</p>
-                            <p class="text-[10px] text-slate-400">총 <strong class="text-rose-400">${count}회</strong> 감점</p>
-                        </div>
-                    </div>
-                </div>
-            `).join('') : `<p class="text-xs text-slate-400 col-span-2">표시할 오답 기록이 없습니다.</p>`;
-
-            const domainContainer = document.getElementById('domain-summary-list');
-            const totalWrongCount = Object.values(itemCounts).reduce((a, b) => a + b, 0);
-            domainContainer.innerHTML = totalWrongCount > 0 ? Object.entries(domainCounts).sort((a, b) => b[1] - a[1]).map(([domain, count]) => {
-                const percent = Math.round((count / totalWrongCount) * 100);
-                return `
-                    <div class="space-y-1">
-                        <div class="flex justify-between text-[11px] text-slate-300 font-bold">
-                            <span>${domain}</span><span class="text-indigo-400">${count}회 (${percent}%)</span>
-                        </div>
-                        <div class="w-full h-1.5 bg-navy-950 rounded-full overflow-hidden">
-                            <div class="h-full bg-indigo-500 rounded-full" style="width: ${percent}%"></div>
-                        </div>
-                    </div>
-                `;
-            }).join('') : `<p class="text-xs text-slate-400">데이터 없음</p>`;
-
-            const schoolGrid = document.getElementById('student-school-cards-grid');
-            const schoolBadge = document.getElementById('school-highlight-badge');
-            if (schoolGrid) {
-                if (schoolBadge) {
-                    schoolBadge.innerText = schoolExams.length > 0 ? `총 ${schoolExams.length}회 응시 · 평균 ${schoolStats.avgText}` : "내신 기록 없음";
-                }
-                schoolGrid.innerHTML = schoolExams.length > 0 ? schoolExams.map(ex => `
-                    <div class="bg-navy-950 p-4 rounded-2xl border border-emerald-500/30 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">내신고사</span>
-                            <span class="text-base font-black text-emerald-400">${ex.score}점</span>
-                        </div>
-                        <p class="text-xs font-bold text-white">${ex.title}</p>
-                        <p class="text-[11px] text-slate-400">오답 문항: ${(ex.wrongNumbers || []).length > 0 ? ex.wrongNumbers.join(', ') + '번' : '없음 (만점)'}</p>
-                    </div>
-                `).join('') : `<p class="text-xs text-slate-400 col-span-3">등록된 내신고사 성적이 없습니다.</p>`;
-            }
-
-            const historyContainer = document.getElementById('student-exams-history-list');
-            historyContainer.innerHTML = visibleHistoryExams.length > 0 ? visibleHistoryExams.map(exam => {
-                const isSchool = (exam.examType || detectExamTypeFromTitle(exam.title)) === 'school';
-                const typeBadge = isSchool
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-extrabold">내신고사</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-extrabold">모의고사</span>`;
-                const scoreBadgeClass = isSchool ? "bg-emerald-600 text-white" : "bg-indigo-600 text-white";
-
-                return `
-                    <div class="bg-navy-950 p-4 rounded-2xl border ${isSchool ? 'border-emerald-900/60' : 'border-indigo-950'} flex flex-wrap justify-between items-center gap-2">
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                ${typeBadge}
-                                <span class="font-bold text-xs text-white">${exam.title}</span>
-                                <span class="${scoreBadgeClass} text-[11px] font-black px-2.5 py-0.5 rounded-full">${exam.score}점</span>
-                            </div>
-                            <div class="text-xs text-rose-300">틀린문항: ${(exam.wrongNumbers || []).length > 0 ? exam.wrongNumbers.join(', ') + '번' : '없음 (만점)'}</div>
-                        </div>
-                    </div>
-                `;
-            }).join('') : `<p class="text-xs text-slate-400">해당 구분의 응시 기록이 없습니다.</p>`;
-        };
-
-        function copyParentSummary() {
-            const studentRaw = (window.studentData || []).find(s => s.id === window.activeStudentId);
-            if (!studentRaw) return;
-            const student = window.normalizeStudentRecord(studentRaw);
-            const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '' };
-            const exams = student.exams || [];
-            const mockExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'mock');
-            const schoolExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'school');
-
-            const formatGroup = (label, list) => {
-                if (list.length === 0) return `[${label}] 응시 기록 없음`;
-                const avg = (list.reduce((a, b) => a + (Number(b.score) || 0), 0) / list.length).toFixed(1);
-                const lines = list.map(ex => `  • ${ex.title}: ${ex.score}점 (오답: ${(ex.wrongNumbers || []).length > 0 ? ex.wrongNumbers.join(', ') + '번' : '없음'})`).join('\n');
-                return `[${label}] ${list.length}회 응시 / 평균 ${avg}점\n${lines}`;
-            };
-
-            const summaryText = [
-                `[Seattle English Academy] ${gInfo.label} ${student.name} 학생 성적 및 학습 리포트`,
-                `----------------------------------------`,
-                formatGroup('모의고사', mockExams),
-                ``,
-                formatGroup('내신고사', schoolExams),
-                ``,
-                `[원장 지남 선생님 코멘트]`,
-                student.memo || '꾸준한 복습 및 1:1 클리닉 진행 중'
-            ].join('\n');
-
-            const tempTextarea = document.createElement('textarea');
-            tempTextarea.value = summaryText;
-            tempTextarea.style.position = 'fixed';
-            tempTextarea.style.opacity = '0';
-            document.body.appendChild(tempTextarea);
-            tempTextarea.select();
-            try {
-                document.execCommand('copy');
-                showToast("학부모 공유용 요약 리포트가 복사되었습니다!", "success");
-            } catch (err) {
-                showToast("복사에 실패했습니다.", "error");
-            } finally {
-                document.body.removeChild(tempTextarea);
-            }
-        }
-
-        window.renderTeacherDashboard = function() {
-            let filtered = (window.studentData || []).map(window.normalizeStudentRecord);
-
-            if (currentTeacherDivision === 'middle') {
-                filtered = filtered.filter(s => ['m1', 'm2', 'm3'].includes(s.grade));
-            } else if (currentTeacherDivision === 'high') {
-                filtered = filtered.filter(s => ['g1', 'g2', 'g3'].includes(s.grade));
-            }
-
-            if (currentTeacherGradeFilter !== 'all') {
-                filtered = filtered.filter(s => s.grade === currentTeacherGradeFilter);
-            }
-
-            document.getElementById('teacher-student-count-badge').innerText = `${filtered.length}명`;
-            const tbody = document.getElementById('teacher-student-table-body');
-            if (!tbody) return;
-
-            const summarizeType = (list) => {
-                if (!list || list.length === 0) return `<span class="text-slate-500">-</span>`;
-                const avg = (list.reduce((acc, ex) => acc + (Number(ex.score) || 0), 0) / list.length).toFixed(1);
-                return `<span class="font-bold">${list.length}회</span> · <span class="font-extrabold">${avg}점</span>`;
-            };
-
-            tbody.innerHTML = filtered.length === 0 ? `<tr><td colspan="7" class="p-8 text-center text-slate-400 text-xs">해당 조건에 등록된 수강생이 없습니다.</td></tr>` : filtered.map(student => {
-                const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '고1', division: 'high', divLabel: '고등부' };
-                const divBadge = gInfo.division === 'middle'
-                    ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">중등부</span>`
-                    : `<span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold">고등부</span>`;
-
-                const exams = student.exams || [];
-                const mockExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'mock');
-                const schoolExams = exams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'school');
-
-                const itemCounts = {};
-                exams.forEach(ex => (ex.wrongNumbers || []).forEach(n => itemCounts[n] = (itemCounts[n] || 0) + 1));
-                const topWrong = Object.entries(itemCounts).sort((a,b) => b[1] - a[1]).slice(0,3).map(e => `${e[0]}번`).join(', ');
-
-                return `
-                    <tr class="hover:bg-navy-950/60 transition">
-                        <td class="p-3">${divBadge}</td>
-                        <td class="p-3 font-bold text-indigo-300">${gInfo.label}</td>
-                        <td class="p-3 font-bold text-white">${student.name}</td>
-                        <td class="p-3 text-indigo-300">${summarizeType(mockExams)}</td>
-                        <td class="p-3 text-emerald-300">${summarizeType(schoolExams)}</td>
-                        <td class="p-3 text-rose-400 font-semibold">${topWrong || '-'}</td>
-                        <td class="p-3 text-center space-x-1">
-                            <button onclick="previewStudentReport('${student.name}', '${student.grade}')" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold text-[11px] transition">학생·학부모 리포트</button>
-                            <button onclick="editStudentData(${student.id})" class="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold text-[11px] transition">수정</button>
-                            <button onclick="resetStudentPinByTeacher(${student.id})" class="px-2.5 py-1.5 bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-white border border-amber-500/40 rounded-xl font-bold text-[11px] transition" title="초기 비밀번호로 재설정">비번초기화</button>
-                            <button onclick="deleteStudent(${student.id})" class="px-2.5 py-1.5 bg-rose-900/60 hover:bg-rose-600 text-rose-200 hover:text-white rounded-xl font-bold text-[11px] transition">삭제</button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        };
-
-        function resetStudentPinByTeacher(id) {
-            const idx = window.studentData.findIndex(s => s.id === id);
-            if (idx === -1) return;
-            const st = window.studentData[idx];
-            showConfirm(`[${st.name}] 학생의 비밀번호를 초기 비밀번호로 초기화하시겠습니까?`, () => {
-                window.studentData[idx] = {
-                    ...window.normalizeStudentRecord(st),
-                    pin: "0000",
-                    pinChanged: false
-                };
-                saveDataToStorage(true);
-                renderTeacherDashboard();
-                showToast(`[${st.name}] 학생 비밀번호가 초기화되었습니다.`, "success");
-            });
-        }
-
-        function previewStudentReport(name, grade) {
-            pushMainScreenState();
-            switchMode('student');
-            const student = window.studentData.find(s => s.name === name && s.grade === grade);
-            if (student) renderStudentDashboard(student);
-        }
-
         function openNewStudentModal() {
             currentEditingStudentId = null;
             document.getElementById('ocr-student-name').value = "";
             document.getElementById('ocr-student-grade').value = currentTeacherDivision === 'middle' ? 'm1' : 'g1';
             document.getElementById('ocr-student-pin').value = "0000";
             document.getElementById('ocr-memo').value = "";
-            clearAttachedPhotoQuiet();
+            const rawInput = document.getElementById('scanner-assistant-raw-input');
+            if (rawInput) rawInput.value = "";
+            clearAllAttachedPhotos();
             renderOcrExamRows([{ examType: "mock", title: "", score: "", wrong: "" }]);
             openImageUploadModal();
         }
 
         function editStudentData(id) {
-            const rawStudent = window.studentData.find(s => s.id === id);
-            if (!rawStudent) return;
-            const student = window.normalizeStudentRecord(rawStudent);
+            const raw = window.studentData.find(s => s.id === id);
+            if (!raw) return;
+            const student = window.normalizeStudentRecord(raw);
             currentEditingStudentId = id;
             document.getElementById('ocr-student-name').value = student.name;
             document.getElementById('ocr-student-grade').value = student.grade;
             document.getElementById('ocr-student-pin').value = student.pin || "0000";
             document.getElementById('ocr-memo').value = student.memo || "";
-            clearAttachedPhotoQuiet();
+            const rawInput = document.getElementById('scanner-assistant-raw-input');
+            if (rawInput) rawInput.value = "";
+            clearAllAttachedPhotos();
             renderOcrExamRows((student.exams || []).map(ex => ({
                 examType: ex.examType || detectExamTypeFromTitle(ex.title),
                 title: ex.title,
@@ -2099,50 +2205,49 @@
         }
 
         function resetModalStudentPin() {
-            document.getElementById('ocr-student-pin').value = "0000";
-            showToast("초기 비밀번호로 재설정되었습니다. 저장 버튼을 눌러 확정하세요.", "info");
+            const pinInput = document.getElementById('ocr-student-pin');
+            if (pinInput) pinInput.value = "0000";
+            showToast("학생 비밀번호가 초기 번호로 설정되었습니다. 저장 시 반영됩니다.", "info");
         }
 
         function deleteStudent(id) {
-            showConfirm("정말 삭제하시겠습니까?", () => {
+            showConfirm("정말 이 학생 데이터를 삭제하시겠습니까?", () => {
                 window.studentData = window.studentData.filter(s => s.id !== id);
                 saveDataToStorage(false);
                 if (window.FB_SERVICE) window.FB_SERVICE.deleteStudentFromCloud(id);
-                renderTeacherDashboard();
-                showToast("삭제되었습니다.", "info");
+                window.renderTeacherDashboard();
+                showToast("학생 데이터가 삭제되었습니다.", "info");
             });
         }
 
         function requestConsultation() {
-            showToast("1:1 학습 상담 신청이 접수되었습니다! 원장 지남 선생님이 확인 후 안내해 드립니다.", "success");
+            showToast("1:1 학습 상담 신청이 접수되었습니다. 원장 지남 선생님이 확인 후 안내해 드립니다.", "success");
         }
 
-        function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
-        function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+        function openSettingsModal() { document.getElementById('settingsModal')?.classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settingsModal')?.classList.add('hidden'); }
 
         function saveSettings() {
             const keyVal = document.getElementById('setting-gemini-key')?.value.trim() || "";
-            const pwInputVal = document.getElementById('setting-teacher-password')?.value.trim();
-            const pwVal = pwInputVal ? pwInputVal : teacherPassword;
+            const pwVal = document.getElementById('setting-teacher-password')?.value.trim() || "";
             geminiApiKey = keyVal;
-            teacherPassword = pwVal;
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify({ 
-                geminiApiKey: keyVal, 
-                teacherPassword: pwVal
+            if (pwVal) teacherPassword = pwVal;
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+                geminiApiKey: keyVal,
+                teacherPassword,
+                personalAssistantRules
             }));
-            const pwField = document.getElementById('setting-teacher-password');
-            if (pwField) pwField.value = "";
             closeSettingsModal();
             showToast("설정이 저장되었습니다.", "success");
         }
 
         function resetAllStudentData() {
-            showConfirm("최신 기본 데이터(9명)로 초기화하시겠습니까?", () => {
+            showConfirm("기본 학생 데이터(9명)로 초기화하시겠습니까?", () => {
                 window.studentData = initialDefaultStudents.map(window.normalizeStudentRecord);
                 saveDataToStorage(true);
-                renderTeacherDashboard();
+                window.renderTeacherDashboard();
                 closeSettingsModal();
-                showToast("최신 9명 데이터로 초기화되었습니다.", "info");
+                showToast("기본 데이터로 초기화되었습니다.", "info");
             });
         }
 
@@ -2150,29 +2255,35 @@
             const blob = new Blob([JSON.stringify(window.studentData, null, 2)], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            a.href = url; a.download = `seattle_english_backup.json`; a.click();
+            a.href = url;
+            a.download = `seattle_english_backup.json`;
+            a.click();
             URL.revokeObjectURL(url);
-            showToast("백업 파일 다운로드 완료", "success");
+            showToast("JSON 백업 파일이 다운로드되었습니다.", "success");
         }
 
         function importDataJSON(event) {
-            const file = event.target.files[0];
+            const file = event.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
                 try {
-                    const imported = JSON.parse(e.target.result);
-                    window.studentData = Array.isArray(imported) ? imported.map(window.normalizeStudentRecord) : [];
-                    saveDataToStorage(true);
-                    renderTeacherDashboard();
-                    showToast("데이터 복원 완료!", "success");
-                } catch (err) { showToast("파일 오류", "error"); }
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed)) {
+                        window.studentData = parsed.map(window.normalizeStudentRecord);
+                        saveDataToStorage(true);
+                        window.renderTeacherDashboard();
+                        showToast("데이터 복원이 완료되었습니다.", "success");
+                    }
+                } catch (err) {
+                    showToast("유효한 JSON 백업 파일이 아닙니다.", "error");
+                }
             };
             reader.readAsText(file);
         }
 
-        function openImageUploadModal() { document.getElementById('imageUploadModal').classList.remove('hidden'); }
-        function closeImageUploadModal() { document.getElementById('imageUploadModal').classList.add('hidden'); }
+        function openImageUploadModal() { document.getElementById('imageUploadModal')?.classList.remove('hidden'); }
+        function closeImageUploadModal() { document.getElementById('imageUploadModal')?.classList.add('hidden'); }
 
         function renderOcrExamRows(exams) {
             const container = document.getElementById('ocr-exams-list-container');
@@ -2192,28 +2303,25 @@
             div.className = "ocr-exam-item bg-navy-900 p-3 rounded-xl border border-indigo-900/60 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center";
             div.innerHTML = `
                 <div class="sm:col-span-2">
-                    <select class="ocr-exam-type w-full px-2 py-1.5 bg-navy-950 text-white border border-indigo-800 rounded-lg text-[11px] font-extrabold">
+                    <select class="ocr-exam-type w-full px-2 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-xs font-bold">
                         <option value="mock" ${resolvedType === 'mock' ? 'selected' : ''}>모의고사</option>
                         <option value="school" ${resolvedType === 'school' ? 'selected' : ''}>내신고사</option>
                     </select>
                 </div>
-                <div class="sm:col-span-4"><input type="text" oninput="syncExamTypeByTitle(this)" class="ocr-exam-title w-full px-2.5 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.title || ''}" placeholder="시험명 (예: 2026 3월 모의 / 1학기 중간)"></div>
-                <div class="sm:col-span-2"><input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수"></div>
-                <div class="sm:col-span-3"><input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 31, 34)"></div>
-                <div class="sm:col-span-1 flex justify-end"><button type="button" onclick="this.closest('.ocr-exam-item').remove()" class="px-2 py-1 bg-rose-900 text-white rounded-lg text-[10px]">삭제</button></div>
+                <div class="sm:col-span-4">
+                    <input type="text" class="ocr-exam-title w-full px-2.5 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.title || ''}" placeholder="시험명 (예: 2026 3월 모의고사)">
+                </div>
+                <div class="sm:col-span-2">
+                    <input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
+                </div>
+                <div class="sm:col-span-2">
+                    <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 31, 34)">
+                </div>
+                <div class="sm:col-span-2 flex justify-end">
+                    <button type="button" onclick="this.closest('.ocr-exam-item').remove()" class="px-2.5 py-1 bg-rose-900/70 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold">삭제</button>
+                </div>
             `;
             container.appendChild(div);
-        }
-
-        function syncExamTypeByTitle(titleInput) {
-            if (!titleInput || !titleInput.value.trim()) return;
-            const row = titleInput.closest('.ocr-exam-item');
-            const typeSelect = row ? row.querySelector('.ocr-exam-type') : null;
-            if (!typeSelect) return;
-            const detected = detectExamTypeFromTitle(titleInput.value);
-            if (detected === 'school') {
-                typeSelect.value = 'school';
-            }
         }
 
         function addOcrExamRow(examType = 'mock') {
@@ -2221,199 +2329,145 @@
         }
 
         function parseTextBatch() {
-            const raw = document.getElementById('raw-batch-text').value.trim();
+            const raw = document.getElementById('raw-batch-text')?.value.trim() || '';
             if (!raw) return;
-            const parts = raw.split('/');
+            const parts = raw.split('/').map(s => s.trim()).filter(Boolean);
             const exams = parts.map(p => {
-                const tokens = p.trim().split(/\s+/);
-                const title = tokens.slice(0, 3).join(' ') || "모의고사";
-                const scoreToken = tokens.find(t => t.includes('점')) || tokens[tokens.length - 2] || "80";
-                const score = parseFloat(scoreToken.replace('점', '')) || 80;
-                const wrong = tokens.filter(t => !t.includes(score) && !t.includes('점') && !title.includes(t)).join(', ');
-                return { examType: detectExamTypeFromTitle(title), title, score, wrong };
+                const scoreMatch = p.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
+                const score = scoreMatch ? parseFloat(scoreMatch[1]) : 80;
+                const titlePart = p.split(/\d{1,3}(?:\.\d+)?\s*점/)[0].trim() || "모의고사";
+                const afterScore = p.split(/\d{1,3}(?:\.\d+)?\s*점/)[1] || "";
+                const nums = (afterScore.match(/\b([1-9]|[1-4][0-9]|50)\b/g) || []).join(', ');
+                return {
+                    examType: detectExamTypeFromTitle(titlePart),
+                    title: titlePart,
+                    score,
+                    wrong: nums
+                };
             });
             renderOcrExamRows(exams);
-            autoAnalyzePatternAndFillMemo(); 
-            showToast("텍스트 분할 및 모의/내신 자동 분류 완료", "success");
+            autoAnalyzePatternAndFillMemo();
+            showToast("텍스트 분할 및 오답 분석이 적용되었습니다.", "success");
         }
 
-        function collectCurrentExamInputs() {
-            const items = Array.from(document.querySelectorAll('.ocr-exam-item'));
-            return items.map((item, idx) => {
-                const title = item.querySelector('.ocr-exam-title')?.value.trim() || `시험 ${idx + 1}`;
-                const typeVal = item.querySelector('.ocr-exam-type')?.value || detectExamTypeFromTitle(title);
-                const rawScore = parseFloat(item.querySelector('.ocr-exam-score')?.value);
-                const score = isNaN(rawScore) ? null : rawScore;
-                const wrongStr = item.querySelector('.ocr-exam-wrong')?.value || '';
-                const wrongNumbers = wrongStr.split(/[,;\s]+/).map(n => parseInt(n, 10)).filter(n => !isNaN(n));
-                return { examType: typeVal, title, score, wrongNumbers };
-            });
-        }
-
-        function buildAccurateDataFactReport(studentName, gradeLabel, examRecords) {
-            const validScores = examRecords.filter(r => r.score !== null);
-            const mockList = examRecords.filter(r => r.examType === 'mock');
-            const schoolList = examRecords.filter(r => r.examType === 'school');
-
-            const calcAvg = (arr) => {
-                const scored = arr.filter(x => x.score !== null);
-                if (scored.length === 0) return null;
-                return (scored.reduce((a, b) => a + b.score, 0) / scored.length).toFixed(1);
-            };
-
-            const mockAvg = calcAvg(mockList);
-            const schoolAvg = calcAvg(schoolList);
-
-            const allWrong = [];
-            examRecords.forEach(r => r.wrongNumbers.forEach(n => allWrong.push(n)));
-
-            const numCounts = {};
-            const typeCounts = {};
-            allWrong.forEach(n => {
-                numCounts[n] = (numCounts[n] || 0) + 1;
-                const t = getItemType(n);
-                typeCounts[t] = (typeCounts[t] || 0) + 1;
-            });
-
-            const sortedNums = Object.entries(numCounts).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]));
-            const sortedTypes = Object.entries(typeCounts).sort((a, b) => b[1] - a[1]);
-
-            const examLines = examRecords.map(r => {
-                const kindLabel = r.examType === 'school' ? '[내신고사]' : '[모의고사]';
-                const scoreStr = r.score !== null ? `${r.score}점` : '점수 미입력';
-                const wrongStr = r.wrongNumbers.length > 0
-                    ? r.wrongNumbers.map(n => `${n}번(${getItemType(n)})`).join(', ')
-                    : '오답 없음';
-                return ` - ${kindLabel} ${r.title}: ${scoreStr} | 오답: ${wrongStr}`;
-            }).join('\n');
-
-            const wrongSummary = sortedNums.length > 0
-                ? sortedNums.slice(0, 5).map(([num, cnt]) => `${num}번(${getItemType(num)}, ${cnt}회)`).join(', ')
-                : '기록된 오답 번호 없음';
-
-            const typeSummary = sortedTypes.length > 0
-                ? sortedTypes.map(([dom, cnt]) => `${dom} ${cnt}회`).join(' · ')
-                : '오답 유형 집계 없음';
-
-            return [
-                `• [시험지 비서 실측 데이터 요약 - ${gradeLabel} ${studentName || '학생'}]`,
-                ` - 모의고사: ${mockList.length}회 응시${mockAvg !== null ? ` (평균 ${mockAvg}점)` : ''}`,
-                ` - 내신고사: ${schoolList.length}회 응시${schoolAvg !== null ? ` (평균 ${schoolAvg}점)` : ''}`,
-                ` - 회차별 실측 기록:\n${examLines || ' - 입력된 회차 없음'}`,
-                ` - 반복·주요 오답 문항: ${wrongSummary}`,
-                ` - 문항 유형별 오답 분포: ${typeSummary}`,
-                ` - 총 응시 회차: ${examRecords.length}회 (점수 입력 ${validScores.length}회)`
-            ].join('\n');
-        }
-
-        async function autoAnalyzePatternAndFillMemo() {
-            const name = document.getElementById('ocr-student-name')?.value.trim() || '';
-            const grade = document.getElementById('ocr-student-grade')?.value || 'g1';
-            const gradeLabel = GRADE_MAP[grade]?.label || '고1';
+        function autoAnalyzePatternAndFillMemo() {
+            const studentName = document.getElementById('ocr-student-name')?.value.trim() || '해당 학생';
+            const gradeVal = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const gradeLabel = (GRADE_MAP[gradeVal] && GRADE_MAP[gradeVal].label) || '고1';
             const focusMode = document.getElementById('secretary-focus-mode')?.value || 'balanced';
-            const examRecords = collectCurrentExamInputs();
 
-            const factBlock = buildAccurateDataFactReport(name, gradeLabel, examRecords);
-            const memoTextarea = document.getElementById('ocr-memo');
-            if (!memoTextarea) return;
+            const items = Array.from(document.querySelectorAll('.ocr-exam-item'));
+            const examSummaries = [];
+            const allWrong = [];
+            let scoreSum = 0;
+            let scoreCnt = 0;
 
-            const apiKey = (geminiApiKey && geminiApiKey.trim().length > 10) ? geminiApiKey.trim() : "";
+            items.forEach(item => {
+                const exType = item.querySelector('.ocr-exam-type')?.value || 'mock';
+                const title = item.querySelector('.ocr-exam-title')?.value.trim() || '시험';
+                const scoreRaw = parseFloat(item.querySelector('.ocr-exam-score')?.value);
+                const wrongRaw = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNums = wrongRaw.split(/[,;\s번]+/).map(n => parseInt(n, 10)).filter(n => !isNaN(n));
 
-            if (!apiKey) {
-                const currentText = memoTextarea.value.trim();
-                const hasUserCustomText = currentText && !currentText.includes('[시험지 비서 실측 데이터 요약');
-                if (hasUserCustomText) {
-                    showToast("직접 작성하신 분석 내용을 유지했습니다. (AI 자동 생성은 설정에서 Gemini API 키 연결 시 활성화됩니다)", "info");
-                    return;
+                if (!isNaN(scoreRaw)) {
+                    scoreSum += scoreRaw;
+                    scoreCnt++;
                 }
-                memoTextarea.value = `${factBlock}\n\n• [원장 지남 선생님 맞춤형 지도 방향]\n - 위 실측 오답 문항과 시험별 점수를 기준으로 다음 수업에서 우선 보완할 문항군을 확정하여 1:1 피드백을 진행합니다.`;
-                showToast("실제 입력된 시험·오답 데이터 기준으로 분석 요약을 생성했습니다.", "success");
-                return;
-            }
+                allWrong.push(...wrongNums);
+                examSummaries.push(`[${exType === 'school' ? '내신고사' : '모의고사'}] ${title}: ${!isNaN(scoreRaw) ? scoreRaw + '점' : '미입력'} / 오답: ${wrongNums.length ? wrongNums.map(n => n + '번').join(', ') : '없음'}`);
+            });
 
-            try {
-                showToast("시험지 비서 AI가 실측 데이터를 정밀 분석 중입니다...", "info");
-                const modeGuide = focusMode === 'mock_killer'
-                    ? "수능형 모의고사 고난도 문항(빈칸·어법·어휘·순서삽입·장문)의 감점 원인과 실전 시간 배분·근거 찾기 전략에 초점을 맞추세요."
-                    : focusMode === 'school_precision'
-                        ? "학교 내신고사(중간·기말)의 본문 변형, 어법/어휘 함정, 서술형 대비 전략과 실수 줄이기 방안에 초점을 맞추세요."
-                        : "모의고사와 내신고사의 점수 차이 및 오답 패턴을 비교하여 학부모님께 신뢰감 있게 전달할 핵심 진단과 다음 학습 처방을 작성하세요.";
+            const counts = {};
+            const domainCounts = {};
+            allWrong.forEach(n => {
+                counts[n] = (counts[n] || 0) + 1;
+                const dom = getItemType(n);
+                domainCounts[dom] = (domainCounts[dom] || 0) + 1;
+            });
 
-                const systemPrompt = `당신은 'Seattle English Academy' 원장 지남 선생님의 수석 시험지 분석 비서입니다.
-제공된 실제 시험 회차, 점수, 오답 번호, 문항 유형 분포만을 근거로 학생과 학부모님이 신뢰할 수 있는 정밀 분석 리포트를 작성하세요.
-규칙:
-1. 입력되지 않은 시험 회차, 허구의 점수나 임의의 등급을 절대 지어내지 마세요.
-2. 실제 틀린 번호와 문항 유형 이름을 정확히 언급하세요.
-3. 모의고사와 내신고사가 함께 있으면 각각의 특징과 대비책을 구분해 설명하세요.
-4. 한국어로 깔끔하고 설득력 있게 작성하세요.`;
+            const topNums = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([num, cnt]) => `${num}번(${cnt}회)`);
+            const topDomains = Object.entries(domainCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([dom, cnt]) => `${dom}(${cnt}회)`);
+            const avgText = scoreCnt > 0 ? `${(scoreSum / scoreCnt).toFixed(1)}점` : '-';
 
-                const userPrompt = `학생 정보: ${gradeLabel} ${name || '수강생'}\n분석 초점: ${modeGuide}\n\n${factBlock}\n\n위 실측 데이터를 바탕으로 다음 두 섹션으로 리포트를 작성해 주세요:\n1) [시험지 비서 정밀 오답·성적 진단]\n2) [학부모님 안내 및 1:1 학습 처방]`;
+            const focusNote = focusMode === 'mock_killer'
+                ? "모의고사 고난도 문항(빈칸·순서/삽입·어법/어휘) 시간 관리 및 단서 추적 훈련에 우선 집중합니다."
+                : (focusMode === 'school_precision'
+                    ? "내신고사 시험 범위 지문 분석, 핵심 어법·서술형 대비 및 학교 기출 변형 문제 풀이에 집중합니다."
+                    : "모의고사 실전 감각과 내신고사 성적을 함께 끌어올릴 수 있도록 주간 맞춤 과제를 배분합니다.");
 
-                const result = await callGeminiWithBackoff(
-                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`,
-                    {
-                        contents: [{ parts: [{ text: userPrompt }] }],
-                        systemInstruction: { parts: [{ text: systemPrompt }] }
-                    }
-                );
+            const report = [
+                `• [${studentName} (${gradeLabel}) 시험지 비서 정밀 진단]`,
+                ` - 응시 기록 평균: ${avgText} (총 ${items.length}회)`,
+                ...examSummaries.map(s => ` - ${s}`),
+                ` - 반복 오답 번호: ${topNums.length ? topNums.join(', ') : '기록된 오답 없음'}`,
+                ` - 주요 취약 영역: ${topDomains.length ? topDomains.join(', ') : '전반 양호'}`,
+                ``,
+                `• [원장 지남 선생님 맞춤형 1:1 학습 처방전]`,
+                ` - ${focusNote}`,
+                topDomains.length
+                    ? ` - 특히 ${topDomains[0]} 영역의 오답 원인을 오답 노트에 정리하고 유사 문항을 반복 훈련해 실수를 줄입니다.`
+                    : ` - 현재 강점을 유지하며 실전 시간 배분과 오답 검증 루틴을 안정적으로 이어갑니다.`
+            ].join('\n');
 
-                const aiText = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-                if (aiText) {
-                    memoTextarea.value = `${factBlock}\n\n${aiText}`;
-                    showToast("시험지 비서 AI 정밀 분석이 완료되었습니다!", "success");
-                } else {
-                    memoTextarea.value = factBlock;
-                    showToast("실측 데이터 요약을 반영했습니다.", "info");
-                }
-            } catch (err) {
-                console.warn("AI Memo Generation Error:", err);
-                memoTextarea.value = factBlock;
-                showToast("AI 응답 지연으로 실제 입력된 시험·오답 데이터 요약을 반영했습니다.", "error");
-            }
+            const memoEl = document.getElementById('ocr-memo');
+            if (memoEl) memoEl.value = report;
+            showToast("입력된 시험 데이터 기준 맞춤 처방전이 작성되었습니다.", "success");
         }
 
         function saveOcrResult() {
-            const name = document.getElementById('ocr-student-name').value.trim();
-            const grade = document.getElementById('ocr-student-grade').value;
-            const pinInputVal = document.getElementById('ocr-student-pin').value.trim().replace(/[^0-9]/g, '');
-            let memo = document.getElementById('ocr-memo').value.trim();
-            if (!name) { showToast("이름을 입력하세요.", "error"); return; }
+            const name = (document.getElementById('ocr-student-name')?.value || '').trim();
+            const grade = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const pinRaw = (document.getElementById('ocr-student-pin')?.value || '').trim();
+            const memoEl = document.getElementById('ocr-memo');
+            let memo = (memoEl?.value || '').trim();
+
+            if (!name) {
+                showToast("학생 이름을 입력해 주세요.", "error");
+                return;
+            }
 
             if (!memo) {
                 autoAnalyzePatternAndFillMemo();
-                memo = document.getElementById('ocr-memo').value.trim();
+                memo = (memoEl?.value || '').trim();
             }
 
             const exams = Array.from(document.querySelectorAll('.ocr-exam-item')).map((item, idx) => {
-                const titleVal = item.querySelector('.ocr-exam-title').value || "모의고사";
+                const titleVal = (item.querySelector('.ocr-exam-title')?.value || '').trim() || "시험";
                 const typeVal = item.querySelector('.ocr-exam-type')?.value || detectExamTypeFromTitle(titleVal);
+                const scoreVal = parseFloat(item.querySelector('.ocr-exam-score')?.value);
+                const wrongStr = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNumbers = wrongStr
+                    .split(/[,;\s번]+/)
+                    .map(n => parseInt(n, 10))
+                    .filter(n => !isNaN(n));
+
                 return {
                     id: idx + 1,
                     examType: typeVal,
                     title: titleVal,
-                    score: parseFloat(item.querySelector('.ocr-exam-score').value) || 80,
-                    wrongNumbers: item.querySelector('.ocr-exam-wrong').value.split(/[,;\s]+/).map(n => parseInt(n)).filter(n => !isNaN(n))
+                    score: isNaN(scoreVal) ? 0 : scoreVal,
+                    wrongNumbers
                 };
             });
 
             const gradeLabel = (GRADE_MAP[grade] && GRADE_MAP[grade].label) || '고1';
-            const resolvedPin = pinInputVal || "0000";
+            const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : "0000";
             const pinChangedFlag = resolvedPin !== "0000";
 
             if (currentEditingStudentId) {
                 const idx = window.studentData.findIndex(s => s.id === currentEditingStudentId);
                 if (idx !== -1) {
-                    const prev = window.normalizeStudentRecord(window.studentData[idx]);
-                    window.studentData[idx] = {
+                    const prev = window.studentData[idx];
+                    window.studentData[idx] = window.normalizeStudentRecord({
                         ...prev,
                         name,
                         grade,
                         gradeLabel,
                         pin: resolvedPin,
-                        pinChanged: pinInputVal === "0000" ? false : (resolvedPin !== prev.pin ? true : prev.pinChanged),
+                        pinChanged: pinChangedFlag || Boolean(prev.pinChanged && prev.pin === resolvedPin),
                         memo,
                         exams
-                    };
+                    });
                 }
             } else {
                 window.studentData.unshift(window.normalizeStudentRecord({
@@ -2429,9 +2483,9 @@
             }
 
             saveDataToStorage(true);
-            renderTeacherDashboard();
+            window.renderTeacherDashboard();
             closeImageUploadModal();
-            showToast("저장 완료!", "success");
+            showToast("학생 성적과 처방전이 저장되었습니다.", "success");
         }
     </script>
 </body>
