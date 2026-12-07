@@ -400,39 +400,29 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-300 mb-2">학생 이름 입력</label>
-                            <input type="text" id="checkin-name" oninput="triggerAutoStudentLookup(false)" required placeholder="이름 입력 시 자동 연결 (예: 태욱, 서윤)" class="w-full px-4 py-3 text-sm bg-navy-950 border border-indigo-800/80 rounded-2xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <input type="text" id="checkin-name" oninput="triggerAutoStudentLookup(false)" required placeholder="이름 입력 (예: 태욱, 서윤)" class="w-full px-4 py-3 text-sm bg-navy-950 border border-indigo-800/80 rounded-2xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
 
-                    <div id="checkin-live-status" class="text-[11px] text-indigo-300/80 bg-navy-950/70 px-4 py-2.5 rounded-2xl border border-indigo-900/50 flex items-center justify-between">
+                    <div id="checkin-live-status" class="bg-navy-950/90 border border-indigo-900/70 rounded-2xl px-4 py-3 text-xs text-indigo-200/80 flex items-center justify-between">
                         <span><i class="fa-solid fa-lock text-indigo-400 mr-1.5"></i>학년과 이름을 입력하면 개인 비밀번호 확인창이 자동으로 열립니다.</span>
                     </div>
                 </form>
             </div>
 
-            <!-- Student & Parent Dashboard View (Initially Hidden) -->
+            <!-- Student Dashboard View (Initially Hidden) -->
             <div id="student-dashboard" class="hidden space-y-6">
-                
-                <!-- Welcome Banner & Parent Share Action -->
-                <div class="bg-gradient-to-r from-navy-900 via-indigo-950 to-navy-900 rounded-3xl border border-indigo-800/60 p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-xl">
+                <!-- Welcome Banner -->
+                <div class="bg-gradient-to-r from-navy-900 via-indigo-950 to-navy-900 rounded-3xl border border-indigo-800/60 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xl">
                     <div class="space-y-2">
-                        <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span id="display-student-grade" class="px-3 py-1 bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-xs font-bold rounded-full">고1</span>
                             <h2 class="text-2xl sm:text-3xl font-black text-white" id="display-student-name">학생 이름</h2>
-                            <button onclick="backToCheckin()" class="text-xs bg-navy-950 px-3 py-1.5 rounded-xl border border-indigo-800 text-slate-300 hover:text-white transition">
-                                <i class="fa-solid fa-rotate-left mr-1"></i>다른 학생 조회
-                            </button>
+                            <button onclick="backToCheckin()" class="text-xs bg-navy-950 px-2.5 py-1 rounded-lg border border-indigo-800 text-slate-400 hover:text-white transition"><i class="fa-solid fa-rotate-left mr-1"></i>다른 학생 조회</button>
+                            <button onclick="openChangeOwnPinModal()" class="text-xs bg-emerald-950/80 px-2.5 py-1 rounded-lg border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60 transition font-bold"><i class="fa-solid fa-key mr-1"></i>내 비밀번호 변경</button>
+                            <button onclick="copyParentSummary()" class="text-xs bg-indigo-950/80 px-2.5 py-1 rounded-lg border border-indigo-500/40 text-indigo-200 hover:bg-indigo-900/60 transition font-bold"><i class="fa-solid fa-copy mr-1"></i>학부모 공유용 요약 복사</button>
                         </div>
-                        <p class="text-xs text-indigo-200/80">Seattle English Academy 모의고사 & 내신고사 통합 성적 분석 및 1:1 학습 처방 리포트</p>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <button onclick="openChangeOwnPinModal()" class="px-4 py-3 bg-navy-950 hover:bg-indigo-900/70 border border-indigo-500/40 text-indigo-200 rounded-2xl text-xs font-extrabold transition shadow flex items-center gap-2">
-                            <i class="fa-solid fa-key text-amber-400"></i> 내 비밀번호 변경
-                        </button>
-                        <button onclick="copyParentSummary()" class="px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-extrabold transition shadow-lg flex items-center gap-2">
-                            <i class="fa-solid fa-share-nodes"></i> 학부모 공유용 요약 복사
-                        </button>
+                        <p class="text-xs text-indigo-200/80">Seattle English Academy 누적 모의고사 & 내신고사 성적 분석 리포트</p>
                     </div>
                 </div>
 
@@ -943,24 +933,146 @@
             loadDataFromStorage();
             initMainScreenHistory();
             renderSubGradeButtons();
+            const defaultGrade = document.getElementById('ocr-student-grade')?.value || 'g1';
             renderOcrExamRows([
-                { title: "2026년 3월 모의고사", score: 85, wrong: "31, 34, 37" }
+                ...getMockPresetExamsForGrade(defaultGrade),
+                ...getSchoolPresetExamsForGrade()
             ]);
             initPhotoDropZone();
+
+            const gradeSelectEl = document.getElementById('ocr-student-grade');
+            if (gradeSelectEl) {
+                gradeSelectEl.addEventListener('change', () => {
+                    if (!currentEditingStudentId) {
+                        const schoolRows = collectSchoolRowsOnly();
+                        renderOcrExamRows([
+                            ...getMockPresetExamsForGrade(gradeSelectEl.value),
+                            ...schoolRows
+                        ]);
+                    }
+                });
+            }
         };
 
-        // 시험 제목으로 모의고사('mock') vs 내신고사('school') 자동 판별 헬퍼
-        function detectExamTypeFromTitle(title) {
-            const t = String(title || '').toLowerCase();
-            if (
-                t.includes('중간') ||
-                t.includes('기말') ||
-                t.includes('내신') ||
-                t.includes('정기고사') ||
-                t.includes('수행') ||
-                t.includes('1학기') ||
-                t.includes('2학기')
-            ) {
+        // 학년별 기본 모의고사 회차 생성 (고1·고2: 3,6,9,11월 / 고3: 3,4,6,7,9,10,11월)
+        function getMockPresetExamsForGrade(gradeCode) {
+            const currentYear = new Date().getFullYear();
+            const months = gradeCode === 'g3'
+                ? [3, 4, 6, 7, 9, 10, 11]
+                : [3, 6, 9, 11];
+            return months.map(m => ({
+                examType: 'mock',
+                year: currentYear,
+                month: m,
+                title: `${currentYear}년 ${m}월 모의고사`,
+                score: '',
+                wrong: ''
+            }));
+        }
+
+        // 기본 내신고사(연도·학기·중간/기말) 회차 생성
+        function getSchoolPresetExamsForGrade() {
+            const currentYear = new Date().getFullYear();
+            return [
+                { examType: 'school', year: currentYear, semester: '1학기', termExam: '중간고사', title: `${currentYear}년 1학기 중간고사`, score: '', wrong: '' },
+                { examType: 'school', year: currentYear, semester: '1학기', termExam: '기말고사', title: `${currentYear}년 1학기 기말고사`, score: '', wrong: '' },
+                { examType: 'school', year: currentYear, semester: '2학기', termExam: '중간고사', title: `${currentYear}년 2학기 중간고사`, score: '', wrong: '' },
+                { examType: 'school', year: currentYear, semester: '2학기', termExam: '기말고사', title: `${currentYear}년 2학기 기말고사`, score: '', wrong: '' }
+            ];
+        }
+
+        // 내신 시험명에서 연도·학기·중간/기말 구성요소 파싱
+        function parseSchoolTitleParts(titleStr, fallbackObj = {}) {
+            const t = String(titleStr || '');
+            const yearMatch = t.match(/(20\d{2})/);
+            const year = fallbackObj.year || (yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear());
+            const semester = fallbackObj.semester || (t.includes('2학기') ? '2학기' : '1학기');
+            const termExam = fallbackObj.termExam || (t.includes('기말') ? '기말고사' : '중간고사');
+            return { year, semester, termExam };
+        }
+
+        // 연도·학기·중간/기말 값으로부터 표준 내신 시험명 조립
+        function buildSchoolExamTitle(yearVal, semesterVal, termExamVal) {
+            const y = parseInt(yearVal, 10) || new Date().getFullYear();
+            const sem = semesterVal || '1학기';
+            const term = termExamVal || '중간고사';
+            return `${y}년 ${sem} ${term}`;
+        }
+
+        function collectMockRowsOnly() {
+            return Array.from(document.querySelectorAll('#ocr-mock-exams-list .ocr-exam-item')).map(item => ({
+                examType: 'mock',
+                year: parseInt(item.querySelector('.ocr-exam-year')?.value, 10) || new Date().getFullYear(),
+                month: parseInt(item.querySelector('.ocr-exam-month')?.value, 10) || '',
+                title: (item.querySelector('.ocr-exam-title')?.value || '').trim(),
+                score: item.querySelector('.ocr-exam-score')?.value ?? '',
+                wrong: item.querySelector('.ocr-exam-wrong')?.value || ''
+            }));
+        }
+
+        function collectSchoolRowsOnly() {
+            return Array.from(document.querySelectorAll('#ocr-school-exams-list .ocr-exam-item')).map(item => {
+                const yearVal = parseInt(item.querySelector('.ocr-school-year')?.value, 10) || new Date().getFullYear();
+                const semVal = item.querySelector('.ocr-school-semester')?.value || '1학기';
+                const termVal = item.querySelector('.ocr-school-term')?.value || '중간고사';
+                const customTitle = (item.querySelector('.ocr-exam-title')?.value || '').trim();
+                return {
+                    examType: 'school',
+                    year: yearVal,
+                    semester: semVal,
+                    termExam: termVal,
+                    title: customTitle || buildSchoolExamTitle(yearVal, semVal, termVal),
+                    score: item.querySelector('.ocr-exam-score')?.value ?? '',
+                    wrong: item.querySelector('.ocr-exam-wrong')?.value || ''
+                };
+            });
+        }
+
+        function applyGradeMockPreset() {
+            const gradeCode = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const schoolRows = collectSchoolRowsOnly();
+            const existingMock = collectMockRowsOnly().filter(r => r.score !== '' || (r.wrong && r.wrong.trim() !== ''));
+            const preset = getMockPresetExamsForGrade(gradeCode);
+
+            existingMock.forEach(filled => {
+                const matchIdx = preset.findIndex(p =>
+                    (filled.month && Number(p.month) === Number(filled.month)) ||
+                    (filled.title && p.title === filled.title)
+                );
+                if (matchIdx !== -1) {
+                    preset[matchIdx] = { ...preset[matchIdx], ...filled, examType: 'mock' };
+                } else {
+                    preset.push({ ...filled, examType: 'mock' });
+                }
+            });
+
+            renderOcrExamRows([...preset, ...schoolRows]);
+            showToast(`${GRADE_MAP[gradeCode]?.label || '해당 학년'} 기본 모의고사 회차가 세팅되었습니다.`, "success");
+        }
+
+        function applyDefaultSchoolPreset() {
+            const mockRows = collectMockRowsOnly();
+            const existingSchool = collectSchoolRowsOnly().filter(r => r.score !== '' || (r.wrong && r.wrong.trim() !== ''));
+            const preset = getSchoolPresetExamsForGrade();
+
+            existingSchool.forEach(filled => {
+                const matchIdx = preset.findIndex(p =>
+                    p.year === filled.year && p.semester === filled.semester && p.termExam === filled.termExam
+                );
+                if (matchIdx !== -1) {
+                    preset[matchIdx] = { ...preset[matchIdx], ...filled, examType: 'school' };
+                } else {
+                    preset.push({ ...filled, examType: 'school' });
+                }
+            });
+
+            renderOcrExamRows([...mockRows, ...preset]);
+            showToast("연도·학기·중간/기말 내신 기본틀이 세팅되었습니다.", "success");
+        }
+
+        function detectExamTypeFromTitle(titleStr) {
+            const t = String(titleStr || '').toLowerCase();
+            if (/(중간|기말|내신|정기고사|1학기|2학기|수행평가)/.test(t)) {
                 return 'school';
             }
             return 'mock';
@@ -1191,51 +1303,81 @@
                 rulesInput.focus();
             }
         }
+        // 현재 모달에 열려 있는 시험 행들을 읽되, 누락된 쪽(모의/내신)이 있다면 기존 학생 데이터에서 보존
+        function collectModalExamsWithPreservation() {
+            const existingStudent = currentEditingStudentId
+                ? window.studentData.find(s => s.id === currentEditingStudentId)
+                : null;
+            const existingNorm = existingStudent ? window.normalizeStudentRecord(existingStudent) : null;
 
-        function savePersonalAssistantRules() {
-            const rulesInput = document.getElementById('personal-assistant-rules-input');
-            personalAssistantRules = rulesInput ? rulesInput.value.trim() : '';
-            try {
-                const existing = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-                localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-                    ...existing,
-                    geminiApiKey,
-                    teacherPassword,
-                    personalAssistantRules
-                }));
-                showToast("내 스킬(Skill) 시험지 분석 기준이 저장되었습니다.", "success");
-            } catch (e) {
-                showToast("스킬 기준 저장 중 오류가 발생했습니다.", "error");
+            const mockRows = Array.from(document.querySelectorAll('#ocr-mock-exams-list .ocr-exam-item'));
+            const schoolRows = Array.from(document.querySelectorAll('#ocr-school-exams-list .ocr-exam-item'));
+
+            const parseMockRow = (item) => {
+                const yearVal = parseInt(item.querySelector('.ocr-exam-year')?.value, 10) || new Date().getFullYear();
+                const monthVal = parseInt(item.querySelector('.ocr-exam-month')?.value, 10);
+                const rawTitle = (item.querySelector('.ocr-exam-title')?.value || '').trim();
+                const titleVal = rawTitle || (monthVal ? `${yearVal}년 ${monthVal}월 모의고사` : `${yearVal}년 모의고사`);
+                const scoreRaw = parseFloat(item.querySelector('.ocr-exam-score')?.value);
+                const wrongStr = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNumbers = wrongStr
+                    .split(/[,;\s번]+/)
+                    .map(n => parseInt(n, 10))
+                    .filter(n => !isNaN(n));
+
+                const hasScore = !isNaN(scoreRaw);
+                const hasWrong = wrongNumbers.length > 0;
+                const isCustomTitle = Boolean(rawTitle && !/^\d{4}년\s*\d{1,2}월\s*모의고사$/.test(rawTitle));
+                if (!hasScore && !hasWrong && !isCustomTitle) return null;
+
+                return {
+                    examType: 'mock',
+                    title: titleVal,
+                    score: hasScore ? scoreRaw : 0,
+                    wrongNumbers
+                };
+            };
+
+            const parseSchoolRow = (item) => {
+                const yearVal = parseInt(item.querySelector('.ocr-school-year')?.value, 10) || new Date().getFullYear();
+                const semVal = item.querySelector('.ocr-school-semester')?.value || '1학기';
+                const termVal = item.querySelector('.ocr-school-term')?.value || '중간고사';
+                const rawTitle = (item.querySelector('.ocr-exam-title')?.value || '').trim();
+                const titleVal = rawTitle || buildSchoolExamTitle(yearVal, semVal, termVal);
+                const scoreRaw = parseFloat(item.querySelector('.ocr-exam-score')?.value);
+                const wrongStr = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNumbers = wrongStr
+                    .split(/[,;\s번]+/)
+                    .map(n => parseInt(n, 10))
+                    .filter(n => !isNaN(n));
+
+                const hasScore = !isNaN(scoreRaw);
+                const hasWrong = wrongNumbers.length > 0;
+                const isCustomTitle = Boolean(rawTitle && !/^\d{4}년\s*[12]학기\s*(중간고사|기말고사)$/.test(rawTitle));
+                if (!hasScore && !hasWrong && !isCustomTitle) return null;
+
+                return {
+                    examType: 'school',
+                    title: titleVal,
+                    score: hasScore ? scoreRaw : 0,
+                    wrongNumbers
+                };
+            };
+
+            let parsedMock = mockRows.map(parseMockRow).filter(Boolean);
+            let parsedSchool = schoolRows.map(parseSchoolRow).filter(Boolean);
+
+            if (!parsedMock.length && existingNorm) {
+                parsedMock = existingNorm.exams.filter(e => e.examType === 'mock');
             }
-        }
-
-        // 지수 백오프 기반 Gemini API 호출 헬퍼 (선택적 사용자 키가 있으면 사용, 없으면 기본 엔드포인트 자동 사용)
-        async function callGeminiWithBackoff(payload, maxRetries = 3) {
-            const customKey = (geminiApiKey || document.getElementById('setting-gemini-key')?.value || '').trim();
-            const endpoint = customKey
-                ? `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(customKey)}`
-                : `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
-
-            let delayMs = 1000;
-            for (let attempt = 0; attempt <= maxRetries; attempt++) {
-                try {
-                    const response = await fetch(endpoint, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
-                    });
-                    if (!response.ok) {
-                        throw new Error(`Gemini HTTP ${response.status}`);
-                    }
-                    return await response.json();
-                } catch (err) {
-                    if (attempt === maxRetries) {
-                        throw err;
-                    }
-                    await new Promise(resolve => setTimeout(resolve, delayMs));
-                    delayMs *= 2;
-                }
+            if (!parsedSchool.length && existingNorm) {
+                parsedSchool = existingNorm.exams.filter(e => e.examType === 'school');
             }
+
+            return [...parsedMock, ...parsedSchool].map((ex, idx) => ({
+                ...ex,
+                id: idx + 1
+            }));
         }
 
         // 시험지 사진 및 스킬 분석 기준을 결합해 오답 번호·점수·처방전을 한 번에 추출 및 작성
@@ -1328,7 +1470,8 @@
                 }
 
                 if (Array.isArray(parsed.exams) && parsed.exams.length > 0) {
-                    const mappedRows = parsed.exams.map(ex => ({
+                    const currentAll = collectModalExamsWithPreservation();
+                    const mappedNew = parsed.exams.map(ex => ({
                         examType: (ex.examType === 'school' || ex.examType === 'mock')
                             ? ex.examType
                             : detectExamTypeFromTitle(ex.title),
@@ -1338,7 +1481,18 @@
                             ? ex.wrongNumbers.join(', ')
                             : String(ex.wrongNumbers || '')
                     }));
-                    renderOcrExamRows(mappedRows);
+
+                    const newTypes = new Set(mappedNew.map(m => m.examType));
+                    const keptOtherType = currentAll
+                        .filter(existing => !newTypes.has(existing.examType))
+                        .map(existing => ({
+                            examType: existing.examType,
+                            title: existing.title,
+                            score: existing.score,
+                            wrong: (existing.wrongNumbers || []).join(', ')
+                        }));
+
+                    renderOcrExamRows([...keptOtherType, ...mappedNew]);
                 }
 
                 if (parsed.reportText && parsed.reportText.trim()) {
@@ -2172,14 +2326,90 @@
 
         function openNewStudentModal() {
             currentEditingStudentId = null;
+            const defaultGrade = currentTeacherDivision === 'middle' ? 'm1' : 'g1';
             document.getElementById('ocr-student-name').value = "";
-            document.getElementById('ocr-student-grade').value = currentTeacherDivision === 'middle' ? 'm1' : 'g1';
+            document.getElementById('ocr-student-grade').value = defaultGrade;
             document.getElementById('ocr-student-pin').value = "0000";
             document.getElementById('ocr-memo').value = "";
             const rawInput = document.getElementById('scanner-assistant-raw-input');
             if (rawInput) rawInput.value = "";
             clearAllAttachedPhotos();
-            renderOcrExamRows([{ examType: "mock", title: "", score: "", wrong: "" }]);
+            renderOcrExamRows([
+                ...getMockPresetExamsForGrade(defaultGrade),
+                ...getSchoolPresetExamsForGrade()
+            ]);
+            openImageUploadModal();
+        }
+
+        function editStudentData(id) {
+            const raw = window.studentData.find(s => s.id === id);
+            if (!raw) return;
+            const student = window.normalizeStudentRecord(raw);
+            currentEditingStudentId = id;
+            document.getElementById('ocr-student-name').value = student.name;
+            document.getElementById('ocr-student-grade').value = student.grade;
+            document.getElementById('ocr-student-pin').value = student.pin || "0000";
+            document.getElementById('ocr-memo').value = student.memo || "";
+            const rawInput = document.getElementById('scanner-assistant-raw-input');
+            if (rawInput) rawInput.value = "";
+            clearAllAttachedPhotos();
+
+            const savedExams = (student.exams || []).map(ex => ({
+                examType: ex.examType || detectExamTypeFromTitle(ex.title),
+                title: ex.title,
+                score: ex.score,
+                wrong: (ex.wrongNumbers || []).join(', ')
+            }));
+
+            const mockPreset = getMockPresetExamsForGrade(student.grade);
+            savedExams.filter(e => e.examType === 'mock').forEach(savedM => {
+                const idx = mockPreset.findIndex(p => p.title === savedM.title);
+                if (idx !== -1) mockPreset[idx] = { ...mockPreset[idx], ...savedM };
+                else mockPreset.push(savedM);
+            });
+
+            const schoolPreset = getSchoolPresetExamsForGrade();
+            savedExams.filter(e => e.examType === 'school').forEach(savedS => {
+                const parsedParts = parseSchoolTitleParts(savedS.title);
+                const idx = schoolPreset.findIndex(p =>
+                    p.year === parsedParts.year && p.semester === parsedParts.semester && p.termExam === parsedParts.termExam
+                );
+                if (idx !== -1) {
+                    schoolPreset[idx] = { ...schoolPreset[idx], ...savedS, ...parsedParts };
+                } else {
+                    schoolPreset.push({ ...savedS, ...parsedParts });
+                }
+            });
+
+            renderOcrExamRows([...mockPreset, ...schoolPreset]);
+            openImageUploadModal();
+        }
+
+        function editStudentData(id) {
+            const raw = window.studentData.find(s => s.id === id);
+            if (!raw) return;
+            const student = window.normalizeStudentRecord(raw);
+            currentEditingStudentId = id;
+            document.getElementById('ocr-student-name').value = student.name;
+            document.getElementById('ocr-student-grade').value = student.grade;
+            document.getElementById('ocr-student-pin').value = student.pin || "0000";
+            document.getElementById('ocr-memo').value = student.memo || "";
+            const rawInput = document.getElementById('scanner-assistant-raw-input');
+            if (rawInput) rawInput.value = "";
+            clearAllAttachedPhotos();
+            const mappedExams = (student.exams || []).map(ex => ({
+                examType: ex.examType || detectExamTypeFromTitle(ex.title),
+                title: ex.title,
+                score: ex.score,
+                wrong: (ex.wrongNumbers || []).join(', ')
+            }));
+            if (!mappedExams.some(e => e.examType === 'mock')) {
+                mappedExams.unshift({ examType: 'mock', title: '', score: '', wrong: '' });
+            }
+            if (!mappedExams.some(e => e.examType === 'school')) {
+                mappedExams.push({ examType: 'school', title: '', score: '', wrong: '' });
+            }
+            renderOcrExamRows(mappedExams);
             openImageUploadModal();
         }
 
@@ -2286,10 +2516,293 @@
         function closeImageUploadModal() { document.getElementById('imageUploadModal')?.classList.add('hidden'); }
 
         function renderOcrExamRows(exams) {
-            const container = document.getElementById('ocr-exams-list-container');
-            if (!container) return;
-            container.innerHTML = '';
-            exams.forEach(ex => appendOcrExamRow(ex));
+            const mockContainer = document.getElementById('ocr-mock-exams-list');
+            const schoolContainer = document.getElementById('ocr-school-exams-list');
+            if (!mockContainer || !schoolContainer) return;
+            mockContainer.innerHTML = '';
+            schoolContainer.innerHTML = '';
+
+            (exams || []).forEach(ex => {
+                const resolvedType = (ex.examType === 'school' || ex.examType === 'mock')
+                    ? ex.examType
+                    : detectExamTypeFromTitle(ex.title);
+                appendOcrExamRow({ ...ex, examType: resolvedType });
+            });
+        }
+
+        function appendOcrExamRow(ex = {}) {
+            const resolvedType = (ex.examType === 'school' || ex.examType === 'mock')
+                ? ex.examType
+                : detectExamTypeFromTitle(ex.title);
+            const targetContainer = document.getElementById(
+                resolvedType === 'school' ? 'ocr-school-exams-list' : 'ocr-mock-exams-list'
+            );
+            if (!targetContainer) return;
+
+            const currentYear = new Date().getFullYear();
+            const yearOptions = [currentYear - 1, currentYear, currentYear + 1];
+            const div = document.createElement('div');
+            div.className = "ocr-exam-item bg-navy-900 p-2.5 rounded-xl border border-indigo-900/60 space-y-2";
+            div.dataset.examType = resolvedType;
+
+            if (resolvedType === 'school') {
+                const parts = parseSchoolTitleParts(ex.title, ex);
+                const autoSchoolTitle = buildSchoolExamTitle(parts.year, parts.semester, parts.termExam);
+                const displayTitle = ex.title || autoSchoolTitle;
+                div.innerHTML = `
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <select class="ocr-school-year px-2 py-1.5 bg-navy-950 text-slate-100 border border-emerald-800/80 rounded-lg text-[11px] font-bold" onchange="syncSchoolRowTitle(this)">
+                            ${yearOptions.map(y => `<option value="${y}" ${Number(parts.year) === y ? 'selected' : ''}>${y}년</option>`).join('')}
+                        </select>
+                        <select class="ocr-school-semester px-2 py-1.5 bg-navy-950 text-slate-100 border border-emerald-800/80 rounded-lg text-[11px] font-bold" onchange="syncSchoolRowTitle(this)">
+                            <option value="1학기" ${parts.semester === '1학기' ? 'selected' : ''}>1학기</option>
+                            <option value="2학기" ${parts.semester === '2학기' ? 'selected' : ''}>2학기</option>
+                        </select>
+                        <select class="ocr-school-term px-2 py-1.5 bg-navy-950 text-emerald-300 border border-emerald-800/80 rounded-lg text-[11px] font-extrabold" onchange="syncSchoolRowTitle(this)">
+                            <option value="중간고사" ${parts.termExam === '중간고사' ? 'selected' : ''}>중간고사</option>
+                            <option value="기말고사" ${parts.termExam === '기말고사' ? 'selected' : ''}>기말고사</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" class="ocr-exam-title flex-1 min-w-0 px-2.5 py-1.5 bg-navy-950 text-slate-200 border border-indigo-800/70 rounded-lg text-[11px] font-bold" value="${displayTitle}" placeholder="시험명">
+                        <button type="button" onclick="this.closest('.ocr-exam-item').remove()" class="px-2 py-1.5 bg-rose-900/70 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold shrink-0">삭제</button>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <div class="col-span-2">
+                            <input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
+                        </div>
+                        <div class="col-span-3">
+                            <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 14, 22)">
+                        </div>
+                    </div>
+                `;
+            } else {
+                const monthMatch = String(ex.title || '').match(/(\d{1,2})\s*월/);
+                const resolvedMonth = ex.month || (monthMatch ? parseInt(monthMatch[1], 10) : '');
+                const resolvedYear = ex.year || currentYear;
+                const displayTitle = ex.title || (resolvedMonth ? `${resolvedYear}년 ${resolvedMonth}월 모의고사` : `${resolvedYear}년 모의고사`);
+                div.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" class="ocr-exam-year w-16 px-2 py-1.5 bg-navy-950 text-slate-200 border border-indigo-800 rounded-lg text-[11px] font-bold" value="${resolvedYear}" title="연도">
+                        <input type="number" min="1" max="12" class="ocr-exam-month w-14 px-2 py-1.5 bg-navy-950 text-indigo-300 border border-indigo-800 rounded-lg text-[11px] font-extrabold" value="${resolvedMonth}" placeholder="월">
+                        <input type="text" class="ocr-exam-title flex-1 min-w-0 px-2.5 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-[11px] font-bold" value="${displayTitle}" placeholder="모의고사명">
+                        <button type="button" onclick="this.closest('.ocr-exam-item').remove()" class="px-2 py-1.5 bg-rose-900/70 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold shrink-0">삭제</button>
+                    </div>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <div class="col-span-2">
+                            <input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
+                        </div>
+                        <div class="col-span-3">
+                            <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 31, 34)">
+                        </div>
+                    </div>
+                `;
+            }
+
+            targetContainer.appendChild(div);
+        }
+
+        function syncSchoolRowTitle(controlEl) {
+            const row = controlEl?.closest('.ocr-exam-item');
+            if (!row) return;
+            const yVal = row.querySelector('.ocr-school-year')?.value || new Date().getFullYear();
+            const semVal = row.querySelector('.ocr-school-semester')?.value || '1학기';
+            const termVal = row.querySelector('.ocr-school-term')?.value || '중간고사';
+            const titleInput = row.querySelector('.ocr-exam-title');
+            if (titleInput) {
+                titleInput.value = buildSchoolExamTitle(yVal, semVal, termVal);
+            }
+        }
+
+        function moveExamRowToSection(selectEl) {
+            const row = selectEl?.closest('.ocr-exam-item');
+            if (!row) return;
+            const newType = selectEl.value === 'school' ? 'school' : 'mock';
+            row.dataset.examType = newType;
+            const targetList = document.getElementById(
+                newType === 'school' ? 'ocr-school-exams-list' : 'ocr-mock-exams-list'
+            );
+            if (targetList) targetList.appendChild(row);
+        }
+
+        function addOcrExamRow(examType = 'mock') {
+            appendOcrExamRow({ examType, title: "", score: "", wrong: "" });
+        }
+
+        function parseTextBatch() {
+            const raw = document.getElementById('raw-batch-text')?.value.trim() || '';
+            if (!raw) return;
+            const parts = raw.split('/').map(s => s.trim()).filter(Boolean);
+            const parsedExams = parts.map(p => {
+                const scoreMatch = p.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
+                const score = scoreMatch ? parseFloat(scoreMatch[1]) : 80;
+                const titlePart = p.split(/\d{1,3}(?:\.\d+)?\s*점/)[0].trim() || "모의고사";
+                const afterScore = p.split(/\d{1,3}(?:\.\d+)?\s*점/)[1] || "";
+                const nums = (afterScore.match(/\b([1-9]|[1-4][0-9]|50)\b/g) || []).join(', ');
+                return {
+                    examType: detectExamTypeFromTitle(titlePart),
+                    title: titlePart,
+                    score,
+                    wrong: nums
+                };
+            });
+
+            const currentAll = collectModalExamsWithPreservation();
+            const parsedTypes = new Set(parsedExams.map(e => e.examType));
+            const keptOther = currentAll
+                .filter(existing => !parsedTypes.has(existing.examType))
+                .map(existing => ({
+                    examType: existing.examType,
+                    title: existing.title,
+                    score: existing.score,
+                    wrong: (existing.wrongNumbers || []).join(', ')
+                }));
+
+            renderOcrExamRows([...keptOther, ...parsedExams]);
+            autoAnalyzePatternAndFillMemo();
+            showToast("모의·내신 구분을 유지하며 텍스트를 반영했습니다.", "success");
+        }
+
+        function autoAnalyzePatternAndFillMemo() {
+            const studentName = document.getElementById('ocr-student-name')?.value.trim() || '해당 학생';
+            const gradeVal = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const gradeLabel = (GRADE_MAP[gradeVal] && GRADE_MAP[gradeVal].label) || '고1';
+            const focusMode = document.getElementById('secretary-focus-mode')?.value || 'balanced';
+
+            const collectedExams = collectModalExamsWithPreservation();
+            const mockExams = collectedExams.filter(e => e.examType === 'mock');
+            const schoolExams = collectedExams.filter(e => e.examType === 'school');
+
+            const examSummaries = collectedExams.map(ex => {
+                const wrongText = (ex.wrongNumbers || []).length
+                    ? ex.wrongNumbers.map(n => n + '번').join(', ')
+                    : '없음';
+                return `[${ex.examType === 'school' ? '내신고사' : '모의고사'}] ${ex.title}: ${ex.score}점 / 오답: ${wrongText}`;
+            });
+
+            const allWrong = collectedExams.flatMap(ex => ex.wrongNumbers || []);
+            const counts = {};
+            const domainCounts = {};
+            allWrong.forEach(n => {
+                counts[n] = (counts[n] || 0) + 1;
+                const dom = getItemType(n);
+                domainCounts[dom] = (domainCounts[dom] || 0) + 1;
+            });
+
+            const topNums = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([num, cnt]) => `${num}번(${cnt}회)`);
+            const topDomains = Object.entries(domainCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([dom, cnt]) => `${dom}(${cnt}회)`);
+
+            const mockAvg = mockExams.length
+                ? `${(mockExams.reduce((a, b) => a + Number(b.score || 0), 0) / mockExams.length).toFixed(1)}점 (${mockExams.length}회)`
+                : '기록 없음';
+            const schoolAvg = schoolExams.length
+                ? `${(schoolExams.reduce((a, b) => a + Number(b.score || 0), 0) / schoolExams.length).toFixed(1)}점 (${schoolExams.length}회)`
+                : '기록 없음';
+
+            const focusNote = focusMode === 'mock_killer'
+                ? "모의고사 고난도 문항(빈칸·순서/삽입·어법/어휘) 시간 관리 및 단서 추적 훈련에 우선 집중합니다."
+                : (focusMode === 'school_precision'
+                    ? "내신고사 시험 범위 지문 분석, 핵심 어법·서술형 대비 및 학교 기출 변형 문제 풀이에 집중합니다."
+                    : "모의고사 실전 감각과 내신고사 성적을 함께 끌어올릴 수 있도록 주간 맞춤 과제를 배분합니다.");
+
+            const report = [
+                `• [${studentName} (${gradeLabel}) 시험지 비서 정밀 진단]`,
+                ` - 모의고사 평균: ${mockAvg} | 내신고사 평균: ${schoolAvg}`,
+                ...examSummaries.map(s => ` - ${s}`),
+                ` - 반복 오답 번호: ${topNums.length ? topNums.join(', ') : '기록된 오답 없음'}`,
+                ` - 주요 취약 영역: ${topDomains.length ? topDomains.join(', ') : '전반 양호'}`,
+                ``,
+                `• [원장 지남 선생님 맞춤형 1:1 학습 처방전]`,
+                ` - ${focusNote}`,
+                topDomains.length
+                    ? ` - 특히 ${topDomains[0]} 영역의 오답 원인을 오답 노트에 정리하고 유사 문항을 반복 훈련해 실수를 줄입니다.`
+                    : ` - 현재 강점을 유지하며 실전 시간 배분과 오답 검증 루틴을 안정적으로 이어갑니다.`
+            ].join('\n');
+
+            const memoEl = document.getElementById('ocr-memo');
+            if (memoEl) memoEl.value = report;
+            showToast("모의고사와 내신고사 기록을 반영한 맞춤 처방전이 작성되었습니다.", "success");
+        }
+
+        function saveOcrResult() {
+            const name = (document.getElementById('ocr-student-name')?.value || '').trim();
+            const grade = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const pinRaw = (document.getElementById('ocr-student-pin')?.value || '').trim();
+            const memoEl = document.getElementById('ocr-memo');
+            let memo = (memoEl?.value || '').trim();
+
+            if (!name) {
+                showToast("학생 이름을 입력해 주세요.", "error");
+                return;
+            }
+
+            const exams = collectModalExamsWithPreservation();
+
+            if (!memo) {
+                autoAnalyzePatternAndFillMemo();
+                memo = (memoEl?.value || '').trim();
+            }
+
+            const gradeLabel = (GRADE_MAP[grade] && GRADE_MAP[grade].label) || '고1';
+            const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : "0000";
+            const pinChangedFlag = resolvedPin !== "0000";
+
+            if (currentEditingStudentId) {
+                const idx = window.studentData.findIndex(s => s.id === currentEditingStudentId);
+                if (idx !== -1) {
+                    const prev = window.studentData[idx];
+                    window.studentData[idx] = window.normalizeStudentRecord({
+                        ...prev,
+                        name,
+                        grade,
+                        gradeLabel,
+                        pin: resolvedPin,
+                        pinChanged: pinChangedFlag || Boolean(prev.pinChanged && prev.pin === resolvedPin),
+                        memo,
+                        exams
+                    });
+                }
+            } else {
+                const existingSameStudentIdx = window.studentData.findIndex(
+                    s => s.grade === grade && String(s.name || '').trim() === name
+                );
+
+                if (existingSameStudentIdx !== -1) {
+                    const prevNorm = window.normalizeStudentRecord(window.studentData[existingSameStudentIdx]);
+                    const incomingTypes = new Set(exams.map(e => e.examType));
+                    const preservedOtherExams = prevNorm.exams.filter(e => !incomingTypes.has(e.examType));
+                    const mergedExams = [...preservedOtherExams, ...exams].map((e, i) => ({
+                        ...e,
+                        id: i + 1
+                    }));
+
+                    window.studentData[existingSameStudentIdx] = window.normalizeStudentRecord({
+                        ...prevNorm,
+                        grade,
+                        gradeLabel,
+                        pin: resolvedPin !== "0000" ? resolvedPin : prevNorm.pin,
+                        pinChanged: resolvedPin !== "0000" ? true : prevNorm.pinChanged,
+                        memo: memo || prevNorm.memo,
+                        exams: mergedExams
+                    });
+                } else {
+                    window.studentData.unshift(window.normalizeStudentRecord({
+                        id: Date.now(),
+                        name,
+                        grade,
+                        gradeLabel,
+                        pin: resolvedPin,
+                        pinChanged: pinChangedFlag,
+                        memo,
+                        exams
+                    }));
+                }
+            }
+
+            saveDataToStorage(true);
+            window.renderTeacherDashboard();
+            closeImageUploadModal();
+            showToast("모의고사와 내신고사 성적이 안전하게 저장되었습니다.", "success");
         }
 
         function appendOcrExamRow(ex = {}) {
