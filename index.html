@@ -846,10 +846,13 @@
                             <label class="block font-bold text-amber-400 text-xs flex items-center gap-1.5">
                                 <i class="fa-solid fa-file-medical"></i> 원장 지남 선생님 맞춤형 분석 및 학습 처방전 (학생·학부모 리포트에 표시)
                             </label>
-                            <p class="text-[10px] text-slate-400 mt-0.5">시험지 분석 실행 시 모의고사·내신고사 구분에 맞춰 자동 생성되며, 필요 시 직접 수정하실 수 있습니다.</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">위에서 점수와 틀린 번호를 직접 수정하신 경우, 우측 버튼을 누르면 수정된 내용으로 처방전이 즉시 다시 작성됩니다.</p>
                         </div>
+                        <button type="button" onclick="regenerateReportFromEditedRows()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-[11px] font-extrabold shadow transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i> 수정된 점수·오답으로 처방전 재작성
+                        </button>
                     </div>
-                    <textarea id="ocr-memo" rows="8" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="위에서 '시험지 분석 실행'을 누르면 해당 학생의 실제 점수와 틀린 번호를 기반으로 모의고사/내신고사 맞춤 처방전이 생성됩니다."></textarea>
+                    <textarea id="ocr-memo" rows="8" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="위에서 '시험지 분석 실행'을 누르거나 점수와 틀린 번호를 입력한 뒤 '수정된 점수·오답으로 처방전 재작성'을 누르세요."></textarea>
                 </div>
 
                 <div class="flex justify-end space-x-2 pt-2">
@@ -1079,18 +1082,43 @@
             return 'mock';
         }
 
+        // 오답 문항 토큰 정규화 (숫자 문항과 '서술형 3번' 등 서술형 문항 모두 지원)
+        function normalizeWrongToken(token) {
+            const s = String(token || '').trim();
+            if (!s) return null;
+            if (/서술|주관/.test(s)) {
+                const numMatch = s.match(/(\d+)/);
+                return numMatch ? `서술형 ${numMatch[1]}` : s.replace(/번$/, '');
+            }
+            const pureNum = parseInt(s.replace(/\D/g, ''), 10);
+            if (!isNaN(pureNum) && pureNum >= 1 && pureNum <= 100) {
+                return pureNum;
+            }
+            return null;
+        }
+
+        function formatWrongLabel(item) {
+            const s = String(item ?? '').trim();
+            if (!s) return '';
+            return s.endsWith('번') ? s : `${s}번`;
+        }
+
         // 기존 데이터나 새 데이터 모두 각 시험 항목에 examType('mock' | 'school')과 개인 PIN이 보장되도록 정규화
         window.normalizeStudentRecord = function(student) {
             const normalizedExams = (student.exams || []).map((ex, idx) => {
                 const resolvedType = (ex.examType === 'school' || ex.examType === 'mock')
                     ? ex.examType
                     : detectExamTypeFromTitle(ex.title);
+                const rawWrongs = Array.isArray(ex.wrongNumbers) ? ex.wrongNumbers : [];
+                const cleanWrongs = rawWrongs
+                    .map(normalizeWrongToken)
+                    .filter(v => v !== null);
                 return {
                     ...ex,
                     id: ex.id || (idx + 1),
                     examType: resolvedType,
                     score: Number(ex.score) || 0,
-                    wrongNumbers: Array.isArray(ex.wrongNumbers) ? ex.wrongNumbers : []
+                    wrongNumbers: cleanWrongs
                 };
             });
             return {
@@ -1346,7 +1374,7 @@
                     ? item.examType
                     : detectExamTypeFromTitle(item.title);
                 const wrongStr = Array.isArray(item.wrongNumbers)
-                    ? item.wrongNumbers.join(', ')
+                    ? item.wrongNumbers.map(w => String(w).replace(/번$/, '')).join(', ')
                     : String(item.wrongNumbers || '').trim();
                 const scoreVal = (item.score !== undefined && item.score !== null && item.score !== '')
                     ? Number(item.score)
@@ -1357,98 +1385,42 @@
                     const standardTitle = item.title || buildSchoolExamTitle(parts.year, parts.semester, parts.termExam);
                     const matchIdx = currentSchool.findIndex(r =>
                         (r.year === parts.year && r.semester === parts.semester && r.termExam === parts.termExam) ||
-                        (r.title && r.title === standardTitle)
+                        (r.title && r.title.trim() === standardTitle.trim())
                     );
-                    if (matchIdx !== -1) {
-                        currentSchool[matchIdx] = {
-                            ...currentSchool[matchIdx],
-                            examType: 'school',
-                            year: parts.year,
-                            semester: parts.semester,
-                            termExam: parts.termExam,
-                            title: standardTitle,
-                            score: scoreVal !== '' ? scoreVal : currentSchool[matchIdx].score,
-                            wrong: wrongStr || currentSchool[matchIdx].wrong
-                        };
-                    } else {
-                        currentSchool.push({
-                            examType: 'school',
-                            year: parts.year,
-                            semester: parts.semester,
-                            termExam: parts.termExam,
-                            title: standardTitle,
-                            score: scoreVal,
-                            wrong: wrongStr
-                        });
-                    }
+                    const updatedRow = {
+                        examType: 'school',
+                        year: parts.year,
+                        semester: parts.semester,
+                        termExam: parts.termExam,
+                        title: standardTitle,
+                        score: scoreVal,
+                        wrong: wrongStr
+                    };
+                    if (matchIdx !== -1) currentSchool[matchIdx] = updatedRow;
+                    else currentSchool.push(updatedRow);
                 } else {
                     const monthMatch = String(item.title || '').match(/(\d{1,2})\s*월/);
-                    const yearMatch = String(item.title || '').match(/(20\d{2})/);
                     const resolvedMonth = item.month || (monthMatch ? parseInt(monthMatch[1], 10) : '');
-                    const resolvedYear = item.year || (yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear());
+                    const resolvedYear = item.year || new Date().getFullYear();
                     const standardTitle = item.title || (resolvedMonth ? `${resolvedYear}년 ${resolvedMonth}월 모의고사` : `${resolvedYear}년 모의고사`);
-
                     const matchIdx = currentMock.findIndex(r =>
-                        (resolvedMonth && Number(r.month) === Number(resolvedMonth) && Number(r.year) === Number(resolvedYear)) ||
-                        (r.title && r.title === standardTitle)
+                        (resolvedMonth && Number(r.month) === Number(resolvedMonth)) ||
+                        (r.title && r.title.trim() === standardTitle.trim())
                     );
-                    if (matchIdx !== -1) {
-                        currentMock[matchIdx] = {
-                            ...currentMock[matchIdx],
-                            examType: 'mock',
-                            year: resolvedYear,
-                            month: resolvedMonth,
-                            title: standardTitle,
-                            score: scoreVal !== '' ? scoreVal : currentMock[matchIdx].score,
-                            wrong: wrongStr || currentMock[matchIdx].wrong
-                        };
-                    } else {
-                        currentMock.push({
-                            examType: 'mock',
-                            year: resolvedYear,
-                            month: resolvedMonth,
-                            title: standardTitle,
-                            score: scoreVal,
-                            wrong: wrongStr
-                        });
-                    }
+                    const updatedRow = {
+                        examType: 'mock',
+                        year: resolvedYear,
+                        month: resolvedMonth,
+                        title: standardTitle,
+                        score: scoreVal,
+                        wrong: wrongStr
+                    };
+                    if (matchIdx !== -1) currentMock[matchIdx] = updatedRow;
+                    else currentMock.push(updatedRow);
                 }
             });
 
             renderOcrExamRows([...currentMock, ...currentSchool]);
-        }
-
-        // 텍스트 빠른 파싱 폴백 (오프라인/예외 상황 시에도 모의·내신 구분 및 자동 기입 보장)
-        function parseRawExamTextFallback(rawText, forcedType = 'auto') {
-            const segments = rawText.split(/[\n/]+/).map(s => s.trim()).filter(Boolean);
-            const results = [];
-
-            segments.forEach(seg => {
-                const scoreMatch = seg.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
-                const score = scoreMatch ? parseFloat(scoreMatch[1]) : '';
-                const beforeScore = scoreMatch ? seg.split(scoreMatch[0])[0].trim() : seg;
-                const afterScore = scoreMatch ? seg.split(scoreMatch[0])[1] : seg;
-
-                const titleMatch = beforeScore.match(/(?:20\d{2}년?\s*)?(?:\d{1,2}월|[12]\s*학기)?\s*(?:중간고사|기말고사|정기고사|모의고사|학력평가|학평|수능\s*대비\s*모의고사|내신고사)/);
-                const title = (titleMatch ? titleMatch[0].trim() : beforeScore) || (forcedType === 'school' ? '내신고사' : '모의고사');
-
-                const examType = (forcedType === 'mock' || forcedType === 'school')
-                    ? forcedType
-                    : detectExamTypeFromTitle(title);
-
-                const numSource = scoreMatch ? afterScore : seg.replace(title, '');
-                const wrongNumbers = Array.from(
-                    new Set(
-                        (numSource.match(/\b([1-9]|[1-4][0-9]|50)\b/g) || [])
-                            .map(n => parseInt(n, 10))
-                            .filter(n => !isNaN(n) && n >= 1 && n <= 50)
-                    )
-                );
-
-                results.push({ examType, title, score, wrongNumbers });
-            });
-
-            return results;
         }
 
         // 모의고사와 내신고사를 명확히 구분하여 실제 입력 데이터 기반 개별 처방전 생성
@@ -1469,14 +1441,14 @@
                 });
 
                 const topNums = Object.entries(numCount).sort((a, b) => b[1] - a[1]).slice(0, 5)
-                    .map(([n, c]) => `${n}번(${getItemType(n)}${c > 1 ? `, ${c}회` : ''})`);
+                    .map(([n, c]) => `${formatWrongLabel(n)}(${getItemType(n)}${c > 1 ? `, ${c}회` : ''})`);
                 const topTypes = Object.entries(typeCount).sort((a, b) => b[1] - a[1]).slice(0, 3)
                     .map(([t, c]) => `${t}(${c}문항)`);
 
                 lines.push(`■ [모의고사 정밀 진단] (${studentName} · ${gradeLabel})`);
                 lines.push(` • 응시 현황: 총 ${mockExams.length}회 / 평균 ${mockAvg}점`);
                 mockExams.forEach(m => {
-                    const wStr = (m.wrongNumbers || []).length ? m.wrongNumbers.map(n => `${n}번`).join(', ') : '오답 없음';
+                    const wStr = (m.wrongNumbers || []).length ? m.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 없음';
                     lines.push(`   - ${m.title}: ${m.score}점 (오답: ${wStr})`);
                 });
                 lines.push(` • 주요 감점 문항: ${topNums.length ? topNums.join(', ') : '없음'}`);
@@ -1499,14 +1471,26 @@
             if (schoolExams.length > 0) {
                 if (lines.length > 0) lines.push('');
                 const schoolAvg = (schoolExams.reduce((a, b) => a + (Number(b.score) || 0), 0) / schoolExams.length).toFixed(1);
+                const allSchoolWrongs = schoolExams.flatMap(s => s.wrongNumbers || []);
+                const hasEssayWrong = allSchoolWrongs.some(w => String(w).includes('서술'));
+                const hasObjectiveWrong = allSchoolWrongs.some(w => !String(w).includes('서술'));
+
                 lines.push(`■ [학교 내신고사 정밀 진단] (${studentName} · ${gradeLabel})`);
                 lines.push(` • 내신 성적 추이: 총 ${schoolExams.length}회 / 평균 ${schoolAvg}점`);
                 schoolExams.forEach(s => {
-                    const wStr = (s.wrongNumbers || []).length ? s.wrongNumbers.map(n => `${n}번`).join(', ') : '오답 없음';
-                    lines.push(`   - ${s.title}: ${s.score}점 (오답 문항: ${wStr})`);
+                    const wStr = (s.wrongNumbers || []).length ? s.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 없음';
+                    lines.push(`   - ${s.title}: ${s.score}점 (감점·오답 문항: ${wStr})`);
                 });
                 lines.push(` • 내신 맞춤형 처방:`);
-                lines.push(`   - 학교 내신은 시험 범위 지문의 변형 출제(어법 수정, 어휘 패러프레이징, 서술형 영작) 비중이 높으므로, 틀린 문항 번호의 원문 지문을 다시 분석하여 핵심 구문 암기와 변형 문제 클리닉을 집중 진행합니다.`);
+                if (hasEssayWrong && !hasObjectiveWrong) {
+                    lines.push(`   - 객관식 문항은 모두 정확히 해결했으나 서술형 문항(${allSchoolWrongs.map(formatWrongLabel).join(', ')})에서 부분 감점이 발생했습니다. 조건 영작 시 시제·수일치·어형 변화 및 철자 감점 요소를 최종 검산하는 루틴을 집중 훈련합니다.`);
+                } else if (hasEssayWrong && hasObjectiveWrong) {
+                    lines.push(`   - 객관식 오답 문항의 시험 범위 본문 변형 포인트(어법·어휘 패러프레이징)를 재정리하고, 서술형 감점 문항의 조건별 배점 기준에 맞춘 영작 첨삭 클리닉을 병행합니다.`);
+                } else if (allSchoolWrongs.length > 0) {
+                    lines.push(`   - 감점된 문항(${allSchoolWrongs.map(formatWrongLabel).join(', ')})이 출제된 교과서·부교재 원문 지문을 다시 분석하여 핵심 구문 암기와 변형 문제 풀이를 집중 진행합니다.`);
+                } else {
+                    lines.push(`   - 시험 범위 본문 이해도와 어법·서술형 완성도가 매우 뛰어납니다. 현재의 정밀한 학습 루틴을 유지하며 심화 변형 문제로 실전 감각을 이어갑니다.`);
+                }
             }
 
             if (customHint) {
@@ -1516,6 +1500,22 @@
             }
 
             return lines.join('\n');
+        }
+
+        // 원장님이 모달에서 점수·틀린 번호를 직접 수정한 뒤 처방전만 즉시 재작성
+        function regenerateReportFromEditedRows() {
+            const studentName = document.getElementById('ocr-student-name')?.value.trim() || '해당 학생';
+            const gradeVal = document.getElementById('ocr-student-grade')?.value || 'g1';
+            const gradeLabel = (GRADE_MAP[gradeVal] && GRADE_MAP[gradeVal].label) || '고1';
+            const exams = collectModalExamsWithPreservation();
+
+            if (!exams.length) {
+                showToast("먼저 모의고사 또는 내신고사 칸에 점수와 틀린 번호를 입력해 주세요.", "error");
+                return;
+            }
+
+            document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(studentName, gradeLabel, exams);
+            showToast("수정하신 점수와 틀린 번호를 기준으로 처방전을 다시 작성했습니다.", "success");
         }
 
         // 통합 시험지 AI 정밀 분석 실행 (사진 + 텍스트 동시 판독 -> 모의/내신 자동 입력 -> 맞춤형 처방전 생성)
@@ -1547,19 +1547,24 @@
 
             const statusText = document.getElementById('ocr-status-text');
             if (statusText) {
-                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> AI가 시험지 사진과 문항을 정밀 판독 중입니다...`;
+                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> AI가 채점 기호와 총점을 정밀 판독 중입니다...`;
             }
 
             const parts = [];
             const promptLines = [
-                "당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 시험지 정밀 채점 및 학습 분석 AI입니다.",
-                "제공된 시험지/성적표 이미지 또는 텍스트에서 실제 채점 결과(시험명, 모의고사/내신고사 구분, 점수, 틀린 문항 번호)를 정확히 추출하세요.",
+                "당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 최고 정밀 시험지 채점 판독 AI입니다.",
+                "제공된 시험지 이미지에서 실제 채점 표시와 총점을 오차 없이 판독하세요.",
+                "【초정밀 채점 판독 수칙 - 절대 준수】",
+                "1) 총점 최우선 확인: 시험지 상단·우측·하단에 적힌 합계 점수(예: 98점, 98/100, -2점 등)를 가장 먼저 찾으세요. 만약 총점이 98점이라면 감점은 단 2점뿐이므로 여러 문항이 틀렸을 수 없습니다.",
+                "2) 정답 기호 vs 오답·감점 기호 엄격 구분:",
+                "   - 큰 동그라미(O), 체크가 없는 깨끗한 문항은 【정답】입니다. 절대 틀린 번호에 넣지 마세요.",
+                "   - 오직 빨간펜/색펜의 빗금(/), X 표시, 세모(△), 또는 '-1', '-2' 같은 감점 숫자가 적힌 문항만 wrongNumbers에 포함하세요.",
+                "3) 서술형·주관식 문항 판독: '서술형 3번', '서술 3' 등에서 부분 감점(-1점, -2점 등)이 있으면 wrongNumbers에 '서술형 3' 형태로 정확히 기록하세요.",
+                "4) 모의고사(mock)와 내신고사(school) 구분:",
+                "   - 모의고사(mock): 전국연합학력평가/평가원/사설 모의고사 (1~17번 듣기, 18~45번 독해 유형별 분석).",
+                "   - 내신고사(school): 학교 중간/기말고사 (수능 번호 유형표를 대입하지 말고, 해당 시험지의 실제 오답·서술형 감점·어법/본문 변형 특성에 맞춰 분석).",
                 `현재 입력된 학생 정보: 이름=${studentName || '미입력(시험지에서 추출 시도)'}, 학년=${gradeLabel}`,
-                `분석 대상 지정 모드: ${targetType === 'mock' ? '모의고사(mock)' : (targetType === 'school' ? '내신고사(school)' : '시험명과 문항 구성을 보고 mock 또는 school 자동 판별')}`,
-                "중요 구분 기준:",
-                "1) 모의고사(mock): 전국연합학력평가, 평가원 모의고사, 사설 모의고사 등 (1~17번 듣기, 18~45번 독해 문항 번호 체계를 기준으로 오답 유형과 수능 독해 전략을 분석).",
-                "2) 내신고사(school): 학교 1학기/2학기 중간고사, 기말고사, 정기고사 등 (학교 내신은 문항 번호별 유형이 고정되어 있지 않으므로 수능 문항 번호 유형표를 억지로 대입하지 말고, 시험지 내용·어법·어휘·독해·서술형 등 내신 시험 특성에 맞춰 분석).",
-                "3) 절대 모든 학생에게 똑같은 일반론을 쓰지 말고, 반드시 이번에 추출된 실제 시험명, 실제 점수, 실제 틀린 문항 번호와 시험지 내용에만 근거하여 구체적이고 차별화된 처방전을 작성하세요."
+                `분석 대상 지정 모드: ${targetType === 'mock' ? '모의고사(mock)' : (targetType === 'school' ? '내신고사(school)' : '시험명과 문항 구성을 보고 mock 또는 school 자동 판별')}`
             ];
 
             if (personalAssistantRules) {
@@ -1580,12 +1585,12 @@
       "month": 3,
       "semester": "1학기",
       "termExam": "중간고사",
-      "title": "정확한 시험명 (예: 2026년 3월 모의고사 또는 2026년 1학기 중간고사)",
-      "score": 84,
-      "wrongNumbers": [21, 29, 34]
+      "title": "정확한 시험명 (예: 2026년 1학기 중간고사 또는 2026년 3월 모의고사)",
+      "score": 98,
+      "wrongNumbers": ["서술형 3"]
     }
   ],
-  "reportText": "학생과 학부모에게 보여줄 모의고사/내신고사 구분 맞춤형 정밀 진단 및 1:1 학습 처방전"
+  "reportText": "추출된 실제 점수와 감점·오답 문항에만 정확히 근거한 맞춤형 정밀 진단 및 1:1 학습 처방전"
 }`
             );
 
@@ -1607,7 +1612,7 @@
                 const result = await callGeminiWithBackoff({
                     systemInstruction: {
                         parts: [{
-                            text: "시험지 채점 표시(X, 빗금, V체크, 오답 표시)를 정확히 판독하고 모의고사(수능형)와 내신고사(학교 시험형)를 엄격히 구분하여 개별 맞춤 리포트를 작성하는 영어 교육 분석 전문가입니다."
+                            text: "시험지 채점 기호(O는 정답 제외, /, X, 세모, 서술형 부분감점만 오답 추출)와 합계 점수를 오차 없이 판독하고 모의고사와 내신고사를 구분해 진단하는 수석 영어 시험 분석 AI입니다."
                         }]
                     },
                     contents: [{ role: "user", parts }],
@@ -1620,52 +1625,59 @@
                 const cleanedJson = rawJson.replace(/```json|```/g, '').trim();
                 const parsed = JSON.parse(cleanedJson);
 
-                if (parsed.studentName && studentNameInput && !studentNameInput.value.trim()) {
+                if (parsed.studentName && !studentName) {
                     studentNameInput.value = parsed.studentName.trim();
                 }
 
                 if (Array.isArray(parsed.exams) && parsed.exams.length > 0) {
-                    const normalizedExtracted = parsed.exams.map(ex => ({
-                        ...ex,
-                        examType: (targetType === 'mock' || targetType === 'school')
-                            ? targetType
-                            : ((ex.examType === 'school' || ex.examType === 'mock') ? ex.examType : detectExamTypeFromTitle(ex.title))
-                    }));
-                    mergeAnalyzedExamsIntoModal(normalizedExtracted);
-                } else if (rawText) {
-                    const fallbackExams = parseRawExamTextFallback(rawText, targetType);
-                    if (fallbackExams.length > 0) mergeAnalyzedExamsIntoModal(fallbackExams);
+                    mergeAnalyzedExamsIntoModal(parsed.exams);
                 }
 
-                const finalName = studentNameInput?.value.trim() || '해당 학생';
-                const allModalExams = collectModalExamsWithPreservation();
+                const finalExams = collectModalExamsWithPreservation();
+                const resolvedName = studentNameInput?.value.trim() || '해당 학생';
 
                 if (parsed.reportText && parsed.reportText.trim()) {
                     document.getElementById('ocr-memo').value = parsed.reportText.trim();
-                } else {
-                    document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(finalName, gradeLabel, allModalExams, rawText);
+                } else if (finalExams.length > 0) {
+                    document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(resolvedName, gradeLabel, finalExams);
                 }
 
                 if (statusText) {
-                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> 시험지 AI 판독 및 자동 입력 완료 (${attachedPhotos.length}장)`;
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> AI 시험지 판독 및 점수·오답 자동 입력 완료`;
                 }
-                showToast("점수·틀린 번호 자동 입력과 맞춤형 분석 리포트 작성이 완료되었습니다!", "success");
+                showToast("시험지 판독 결과(점수·틀린 번호)가 자동 입력되고 맞춤 처방전이 생성되었습니다!", "success");
             } catch (err) {
-                console.warn("Unified AI Analysis Fallback:", err);
+                console.warn("Unified Exam Analysis Error:", err);
                 if (rawText) {
-                    const fallbackExams = parseRawExamTextFallback(rawText, targetType);
+                    const fallbackExams = rawText.split('/').map(seg => seg.trim()).filter(Boolean).map(seg => {
+                        const scoreMatch = seg.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
+                        const scoreVal = scoreMatch ? parseFloat(scoreMatch[1]) : 0;
+                        const titlePart = seg.split(/\d{1,3}(?:\.\d+)?\s*점/)[0].trim() || "시험 기록";
+                        const afterScore = seg.split(/\d{1,3}(?:\.\d+)?\s*점/)[1] || "";
+                        const tokens = afterScore
+                            .split(/[,;\s/]+/)
+                            .map(normalizeWrongToken)
+                            .filter(v => v !== null);
+                        return {
+                            examType: targetType === 'auto' ? detectExamTypeFromTitle(titlePart) : targetType,
+                            title: titlePart,
+                            score: scoreVal,
+                            wrongNumbers: tokens
+                        };
+                    });
                     if (fallbackExams.length > 0) {
                         mergeAnalyzedExamsIntoModal(fallbackExams);
                     }
                 }
-                const finalName = studentNameInput?.value.trim() || '해당 학생';
-                const allModalExams = collectModalExamsWithPreservation();
-                document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(finalName, gradeLabel, allModalExams, rawText);
-
-                if (statusText) {
-                    statusText.innerHTML = `<i class="fa-solid fa-circle-info text-amber-400"></i> 입력된 데이터 기준 자동 분류 및 분석 완료`;
+                const finalExams = collectModalExamsWithPreservation();
+                const resolvedName = studentNameInput?.value.trim() || '해당 학생';
+                if (finalExams.length > 0) {
+                    document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(resolvedName, gradeLabel, finalExams, rawText);
                 }
-                showToast("입력된 점수와 오답 번호를 모의·내신란에 반영하고 맞춤 처방전을 생성했습니다.", "info");
+                if (statusText) {
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-info text-amber-400"></i> 입력된 기록 기준으로 처방전이 반영되었습니다.`;
+                }
+                showToast("입력된 점수와 오답 번호를 반영해 맞춤 처방전을 생성했습니다.", "info");
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -1967,7 +1979,9 @@
         }
 
         function getItemType(num) {
-            const n = parseInt(num, 10);
+            const raw = String(num ?? '').trim();
+            if (/서술|주관/.test(raw)) return "서술형/영작";
+            const n = parseInt(raw, 10);
             if (isNaN(n)) return "기타";
             if (n >= 1 && n <= 17) return "듣기";
             if (n >= 18 && n <= 20) return "목적/주장";
@@ -2046,7 +2060,7 @@
                                 <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-black">${ex.score}점</span>
                             </div>
                             <p class="text-[11px] text-rose-300">
-                                오답 문항: ${(ex.wrongNumbers || []).length > 0 ? ex.wrongNumbers.map(n => `${n}번`).join(', ') : '없음'}
+                                오답 문항: ${(ex.wrongNumbers || []).length > 0 ? ex.wrongNumbers.map(formatWrongLabel).join(', ') : '없음'}
                             </p>
                         </div>
                     `).join('')
@@ -2071,9 +2085,9 @@
                     ? sortedWrong.map(([num, count]) => `
                         <div class="bg-navy-950 p-3.5 rounded-2xl border border-indigo-900/60 flex items-center justify-between shadow">
                             <div class="flex items-center space-x-3">
-                                <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-sm flex items-center justify-center">${num}</div>
+                                <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-xs flex items-center justify-center px-1 text-center">${formatWrongLabel(num)}</div>
                                 <div>
-                                    <p class="text-xs font-bold text-white">${num}번 문항 (${getItemType(num)})</p>
+                                    <p class="text-xs font-bold text-white">${formatWrongLabel(num)} 문항 (${getItemType(num)})</p>
                                     <p class="text-[10px] text-slate-400">총 <strong class="text-rose-400">${count}회</strong> 감점</p>
                                 </div>
                             </div>
@@ -2130,7 +2144,7 @@
                                         <span class="bg-indigo-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">${exam.score}점</span>
                                     </div>
                                     <div class="text-xs text-rose-300">
-                                        틀린 문항: ${(exam.wrongNumbers || []).length > 0 ? exam.wrongNumbers.map(n => `${n}번`).join(', ') : '없음'}
+                                        틀린 문항: ${(exam.wrongNumbers || []).length > 0 ? exam.wrongNumbers.map(formatWrongLabel).join(', ') : '없음'}
                                     </div>
                                 </div>
                             </div>
@@ -2279,7 +2293,7 @@
 
                     const itemCounts = {};
                     (student.exams || []).forEach(ex => (ex.wrongNumbers || []).forEach(n => itemCounts[n] = (itemCounts[n] || 0) + 1));
-                    const topWrong = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => `${e[0]}번`).join(', ');
+                    const topWrong = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => formatWrongLabel(e[0])).join(', ');
 
                     return `
                         <tr class="hover:bg-navy-950/60 transition">
@@ -2613,7 +2627,7 @@
                             <input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
                         </div>
                         <div class="col-span-3">
-                            <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 14, 22)">
+                            <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 14, 서술형 3)">
                         </div>
                     </div>
                 `;
@@ -2659,6 +2673,69 @@
             appendOcrExamRow({ examType, title: "", score: "", wrong: "" });
         }
 
+        function collectModalExamsWithPreservation() {
+            const collected = [];
+            const mockRows = Array.from(document.querySelectorAll('#ocr-mock-exams-list .ocr-exam-item'));
+            const schoolRows = Array.from(document.querySelectorAll('#ocr-school-exams-list .ocr-exam-item'));
+
+            mockRows.forEach(item => {
+                const yearVal = parseInt(item.querySelector('.ocr-exam-year')?.value, 10) || new Date().getFullYear();
+                const monthVal = parseInt(item.querySelector('.ocr-exam-month')?.value, 10);
+                const rawTitle = (item.querySelector('.ocr-exam-title')?.value || '').trim();
+                const titleVal = rawTitle || (monthVal ? `${yearVal}년 ${monthVal}월 모의고사` : `${yearVal}년 모의고사`);
+                const scoreRaw = item.querySelector('.ocr-exam-score')?.value ?? '';
+                const scoreNum = parseFloat(scoreRaw);
+                const wrongRaw = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNumbers = wrongRaw
+                    .split(/[,;/]+/)
+                    .map(normalizeWrongToken)
+                    .filter(v => v !== null);
+
+                const hasScore = scoreRaw !== '' && !isNaN(scoreNum);
+                const hasWrong = wrongNumbers.length > 0;
+                const isCustomTitle = Boolean(rawTitle && !/^\d{4}년\s*\d{1,2}월\s*모의고사$/.test(rawTitle));
+                if (!hasScore && !hasWrong && !isCustomTitle) return;
+
+                collected.push({
+                    id: collected.length + 1,
+                    examType: 'mock',
+                    title: titleVal,
+                    score: hasScore ? scoreNum : 0,
+                    wrongNumbers
+                });
+            });
+
+            schoolRows.forEach(item => {
+                const yearVal = parseInt(item.querySelector('.ocr-school-year')?.value, 10) || new Date().getFullYear();
+                const semVal = item.querySelector('.ocr-school-semester')?.value || '1학기';
+                const termVal = item.querySelector('.ocr-school-term')?.value || '중간고사';
+                const rawTitle = (item.querySelector('.ocr-exam-title')?.value || '').trim();
+                const titleVal = rawTitle || buildSchoolExamTitle(yearVal, semVal, termVal);
+                const scoreRaw = item.querySelector('.ocr-exam-score')?.value ?? '';
+                const scoreNum = parseFloat(scoreRaw);
+                const wrongRaw = item.querySelector('.ocr-exam-wrong')?.value || '';
+                const wrongNumbers = wrongRaw
+                    .split(/[,;/]+/)
+                    .map(normalizeWrongToken)
+                    .filter(v => v !== null);
+
+                const hasScore = scoreRaw !== '' && !isNaN(scoreNum);
+                const hasWrong = wrongNumbers.length > 0;
+                const isCustomTitle = Boolean(rawTitle && !/^\d{4}년\s*[12]학기\s*(중간고사|기말고사)$/.test(rawTitle));
+                if (!hasScore && !hasWrong && !isCustomTitle) return;
+
+                collected.push({
+                    id: collected.length + 1,
+                    examType: 'school',
+                    title: titleVal,
+                    score: hasScore ? scoreNum : 0,
+                    wrongNumbers
+                });
+            });
+
+            return collected;
+        }
+
         function saveOcrResult() {
             const name = (document.getElementById('ocr-student-name')?.value || '').trim();
             const grade = document.getElementById('ocr-student-grade')?.value || 'g1';
@@ -2674,7 +2751,7 @@
             const exams = collectModalExamsWithPreservation();
             const gradeLabel = (GRADE_MAP[grade] && GRADE_MAP[grade].label) || '고1';
 
-            if (!memo) {
+            if (!memo && exams.length > 0) {
                 memo = buildDistinctiveDiagnosticReport(name, gradeLabel, exams);
                 if (memoEl) memoEl.value = memo;
             }
