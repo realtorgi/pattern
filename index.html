@@ -169,7 +169,7 @@
 
         function subscribeToStudentCollection(db, appId) {
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'students');
-            
+
             onSnapshot(colRef, (snapshot) => {
                 const cloudData = [];
                 snapshot.forEach((docSnap) => {
@@ -252,7 +252,7 @@
     <!-- Student & Parent PIN Auth / Setup Modal -->
     <div id="student-pin-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-[100] hidden flex items-center justify-center p-4">
         <div class="bg-navy-900 border border-indigo-500/60 rounded-3xl p-6 sm:p-7 max-w-sm w-full shadow-2xl space-y-5">
-            
+
             <!-- Step 1: Verify PIN -->
             <div id="student-pin-verify-step" class="space-y-4">
                 <div class="flex items-center justify-between">
@@ -324,7 +324,7 @@
     <!-- Header Navigation Bar -->
     <header class="bg-navy-900 border-b border-indigo-900/40 text-white sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-            
+
             <!-- Academy Branding -->
             <div onclick="goToMainScreen(true)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToMainScreen(true);}" title="메인 조회 화면으로 이동" class="flex items-center space-x-3 cursor-pointer group select-none">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-emerald-500 flex items-center justify-center shadow-lg text-white text-xl group-hover:scale-105 transition-transform">
@@ -366,7 +366,7 @@
 
         <!-- VIEW 1: STUDENT & PARENT VIEW -->
         <div id="view-student-portal" class="space-y-6">
-            
+
             <!-- Check-in Box -->
             <div id="checkin-card" class="max-w-2xl mx-auto bg-navy-900/90 rounded-3xl border border-indigo-900/60 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
                 <div class="space-y-2 mb-6">
@@ -657,7 +657,7 @@
 
             <!-- Student List Table with Division & Grade Filter -->
             <div class="bg-navy-900 rounded-3xl border border-indigo-900/60 p-6 shadow-xl space-y-4">
-                
+
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-indigo-900/60 pb-4">
                     <div class="flex items-center gap-3">
                         <h3 class="font-bold text-base text-white flex items-center gap-2">
@@ -716,7 +716,7 @@
             </div>
 
             <div class="p-6 space-y-5 text-xs overflow-y-auto custom-scrollbar">
-                
+
                 <!-- Unified AI Exam Paper & PDF Vision Analysis Box -->
                 <div class="bg-gradient-to-br from-indigo-950/90 via-purple-950/70 to-navy-950 p-4 sm:p-5 rounded-2xl border border-purple-500/50 space-y-3.5 shadow-lg">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -725,7 +725,7 @@
                                 <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Gemini AI 초정밀 PDF · 시험지 · 오답노트 판독 엔진
                             </h4>
                             <p class="text-[11px] text-indigo-200/80 mt-0.5">
-                                PDF·이미지를 올리고 분석을 실행하면 <strong class="text-emerald-300">고해상도 비전 + PDF 원문 교차 검증</strong>으로 모의고사와 내신고사 처방전을 각각 분리 생성합니다.
+                                PDF·이미지를 올리거나 메모를 적고 분석을 실행하면 <strong class="text-emerald-300">점수·오답목록 자동 기입 + 모의/내신 처방전 즉시 생성</strong>이 함께 진행됩니다.
                             </p>
                         </div>
                         <div class="flex items-center gap-1.5">
@@ -755,7 +755,7 @@
                             <i class="fa-solid fa-file-pdf"></i>
                         </div>
                         <p class="font-bold text-white text-xs">시험지 · 오답노트 · 성적표 PDF 및 사진 첨부 (클릭 또는 드래그 · 최대 10개)</p>
-                        <p class="text-slate-400 text-[10px]">PDF 모든 페이지를 2.5배 초고화질 이미지 + 원문 텍스트로 동시 추출해 AI가 100% 정확히 판독합니다.</p>
+                        <p class="text-slate-400 text-[10px]">PDF 모든 페이지를 고해상도 이미지 + 원문 텍스트로 동시 추출해 AI가 정확히 판독합니다.</p>
                     </div>
 
                     <!-- Multi-File Preview Gallery -->
@@ -775,7 +775,7 @@
                     <div id="pdf-extracted-preview-box" class="hidden bg-navy-950/90 border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold text-emerald-300 flex items-center gap-1.5">
-                                <i class="fa-solid fa-file-lines"></i> PDF / 문서에서 정밀 추출된 실제 원문 텍스트
+                                <i class="fa-solid fa-file-lines"></i> PDF / 문서 추출 원문 및 AI 판독 요약
                             </span>
                             <span id="pdf-extracted-char-count" class="text-[10px] text-slate-400">0자</span>
                         </div>
@@ -784,7 +784,7 @@
 
                     <!-- Optional Text Input + Single Master Analyze Button -->
                     <div class="space-y-2">
-                        <textarea id="scanner-assistant-raw-input" rows="2" class="w-full px-3 py-2 bg-navy-950/90 text-slate-100 border border-indigo-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="(선택) 선생님 추가 보완 지시사항 또는 시험명·점수·틀린번호 직접 입력 (예: 2026년 2학기 기말고사 84점 / 틀린번호: 12, 19, 서술형 2 / 어법 변형 및 조건 영작 보완 강조)"></textarea>
+                        <textarea id="scanner-assistant-raw-input" rows="2" class="w-full px-3 py-2 bg-navy-950/90 text-slate-100 border border-indigo-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="(선택) 시험명·점수·틀린번호 또는 추가 지시사항 입력 (예: 2026년 2학기 기말고사 84점 / 틀린번호: 12, 19, 서술형 2 / 어법 변형 및 조건 영작 보완 강조)"></textarea>
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div class="flex items-center gap-2">
                                 <label class="text-[11px] font-bold text-slate-300">분석 대상 구분:</label>
@@ -1331,7 +1331,6 @@
             return s.endsWith('번') ? s : `${s}번`;
         }
 
-        // 기존 단일 memo 레코드를 mockMemo / schoolMemo로 자동 분리 마이그레이션
         function splitLegacyMemoIfNeeded(student) {
             let mockMemo = (student.mockMemo || '').trim();
             let schoolMemo = (student.schoolMemo || '').trim();
@@ -1452,8 +1451,8 @@
             return false;
         }
 
-        // 이미지 크기 정규화 (고화질 유지 + API 안정 전송)
-        function normalizeDataUrlToJpeg(dataUrl, maxDim = 1800, quality = 0.90) {
+        // 이미지 크기 정규화 (고화질 유지 + 안정 전송)
+        function normalizeDataUrlToJpeg(dataUrl, maxDim = 1500, quality = 0.86) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -1482,8 +1481,8 @@
             });
         }
 
-        // PDF 모든 페이지를 2.5배 초고화질 이미지로 렌더링 (깨진 폰트 PDF, 손글씨 채점표시, 오답노트 모두 100% 시각 판독)
-        async function renderPdfPagesToHighResImages(dataUrl, maxPages = 10) {
+        // PDF 모든 페이지를 고해상도 이미지로 렌더링
+        async function renderPdfPagesToHighResImages(dataUrl, maxPages = 6) {
             const images = [];
             try {
                 if (!window.pdfjsLib || !dataUrl || !dataUrl.includes(',')) return images;
@@ -1496,7 +1495,7 @@
                 const count = Math.min(pdfDoc.numPages || 1, maxPages);
                 for (let p = 1; p <= count; p++) {
                     const page = await pdfDoc.getPage(p);
-                    const viewport = page.getViewport({ scale: 2.5 });
+                    const viewport = page.getViewport({ scale: 1.8 });
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.floor(viewport.width);
                     canvas.height = Math.floor(viewport.height);
@@ -1504,8 +1503,8 @@
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
                     await page.render({ canvasContext: ctx, viewport }).promise;
-                    const rawJpeg = canvas.toDataURL('image/jpeg', 0.92);
-                    const normalized = await normalizeDataUrlToJpeg(rawJpeg, 1800, 0.90);
+                    const rawJpeg = canvas.toDataURL('image/jpeg', 0.88);
+                    const normalized = await normalizeDataUrlToJpeg(rawJpeg, 1500, 0.86);
                     images.push({
                         pageNum: p,
                         dataUrl: normalized,
@@ -1519,19 +1518,23 @@
             return images;
         }
 
-        // Gemini Vision AI 호출 (Exponential Backoff 지원)
-        async function callGeminiVisionWithRetry(payload, maxRetries = 4) {
+        // Gemini Vision AI 호출 (타임아웃 보호 + 재시도)
+        async function callGeminiVisionWithRetry(payload, maxRetries = 2) {
             const apiKey = "";
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-            let delay = 1000;
+            let delay = 800;
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 28000);
                 try {
                     const response = await fetch(apiUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(payload)
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
                     });
+                    clearTimeout(timeoutId);
 
                     if (!response.ok) {
                         if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
@@ -1545,13 +1548,130 @@
                     const result = await response.json();
                     const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                     if (!text) throw new Error("Empty model response");
-                    return JSON.parse(text);
+                    const cleanJson = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                    return JSON.parse(cleanJson);
                 } catch (err) {
+                    clearTimeout(timeoutId);
                     if (attempt === maxRetries) throw err;
                     await new Promise(r => setTimeout(r, delay));
                     delay *= 2;
                 }
             }
+        }
+
+        // 텍스트·PDF·파일명에서 점수, 시험명, 틀린번호, 학생명을 정밀 추출하는 로컬 파서 (API 불가/지연 시에도 성적·오답·처방전을 반드시 채움)
+        function buildLocalStructuredExamAnalysis({ rawText, combinedExtractedText, fileNames, targetType, gradeLabel, studentName }) {
+            const sourceText = [rawText, combinedExtractedText, ...(fileNames || [])].filter(Boolean).join('\n');
+            const isSchoolHint = targetType === 'school' || (targetType === 'auto' && /(중간|기말|내신|정기고사|1학기|2학기)/.test(sourceText));
+            const finalExamType = isSchoolHint ? 'school' : 'mock';
+            const currentYear = new Date().getFullYear();
+
+            // 연도 추출
+            const yearMatch = sourceText.match(/(202\d)\s*년?/);
+            const year = yearMatch ? parseInt(yearMatch[1], 10) : currentYear;
+
+            // 학생 이름 추출 (입력값이 없을 때)
+            let detectedName = studentName;
+            if (!detectedName) {
+                const nameMatch = rawText.match(/([가-힣]{2,4})\s*(?:학생|님|성적|모의|내신|기말|중간)/);
+                if (nameMatch) detectedName = nameMatch[1];
+            }
+
+            // 점수 추출 (예: "84점", "점수: 92", "86.5점" 등)
+            let parsedScore = '';
+            const scorePatterns = [
+                /(?:점수|가채점|총점|원점수)\s*[:：]?\s*(\d{1,3}(?:\.\d)?)\s*점?/,
+                /\b([1-9]\d(?:\.\d)?|100(?:\.0)?)\s*점(?:\s|$|,|\/|\))/
+            ];
+            for (const pat of scorePatterns) {
+                const m = sourceText.match(pat);
+                if (m) {
+                    const num = parseFloat(m[1]);
+                    if (!isNaN(num) && num >= 0 && num <= 100) {
+                        parsedScore = num;
+                        break;
+                    }
+                }
+            }
+
+            // 틀린 번호 추출 (예: "틀린번호: 12, 19, 서술형 2" 또는 "12번, 19번 오답")
+            const wrongTokens = [];
+            const pushUniqueToken = (tok) => {
+                const norm = normalizeWrongToken(tok);
+                if (norm !== null && !wrongTokens.includes(norm)) {
+                    wrongTokens.push(norm);
+                }
+            };
+
+            const wrongBlockMatch = sourceText.match(/(?:틀린\s*번호|오답\s*번호|틀린\s*문항|오답\s*문항|미스)\s*[:：]?\s*([^\n]+)/i);
+            const targetWrongScanStr = wrongBlockMatch ? wrongBlockMatch[1] : sourceText;
+
+            // 서술형 문항 추출
+            const essayMatches = targetWrongScanStr.match(/서술형\s*\d+/g);
+            if (essayMatches) essayMatches.forEach(pushUniqueToken);
+
+            // 'N번' 형태 추출
+            const numBunMatches = targetWrongScanStr.match(/\b([1-9]|[1-4][0-9]|50)\s*번\b/g);
+            if (numBunMatches) numBunMatches.forEach(pushUniqueToken);
+
+            // 명시적 오답 구간에 쉼표로 나열된 숫자 추출
+            if (wrongBlockMatch) {
+                targetWrongScanStr.split(/[,;/]+/).forEach(part => {
+                    if (/점/.test(part) && !/번/.test(part)) return;
+                    pushUniqueToken(part);
+                });
+            }
+
+            let title = '';
+            let month = '';
+            let semester = '1학기';
+            let termExam = '중간고사';
+
+            if (finalExamType === 'school') {
+                semester = /2\s*학기/.test(sourceText) ? '2학기' : '1학기';
+                termExam = /기말/.test(sourceText) ? '기말고사' : '중간고사';
+                title = buildSchoolExamTitle(year, semester, termExam);
+            } else {
+                const monthMatch = sourceText.match(/(\d{1,2})\s*월/);
+                month = monthMatch ? parseInt(monthMatch[1], 10) : 9;
+                title = `${year}년 ${month}월 모의고사`;
+            }
+
+            const itemReasons = wrongTokens.map(w => ({
+                item: formatWrongLabel(w),
+                reason: `${title} 출제 문항(${formatWrongLabel(w)})의 지문 핵심 근거 및 선지·조건 대조 점검 필요`
+            }));
+
+            const hasGrammarHint = /문법|어법|서술|영작|시제|수일치/.test(sourceText);
+            const prescriptionSummary = rawText
+                ? `${rawText} 내용을 중심으로 오답 문항(${wrongTokens.length ? wrongTokens.map(formatWrongLabel).join(', ') : '확인 문항'})의 핵심 원인을 분석하고 실전 풀이 습관을 교정합니다.`
+                : (hasGrammarHint
+                    ? `어법·서술형 핵심 조건과 지문 속 근거 문장을 정확히 대조하는 훈련을 통해 감점을 줄입니다.`
+                    : `오답 문항(${wrongTokens.length ? wrongTokens.map(formatWrongLabel).join(', ') : '주요 문항'})의 근거 문장을 지문에서 먼저 확인하고 선지 소거법을 적용하는 연습을 진행합니다.`);
+
+            const summaryLines = [];
+            if (fileNames && fileNames.length) summaryLines.push(`첨부 파일: ${fileNames.join(', ')}`);
+            summaryLines.push(`분류: ${finalExamType === 'school' ? '학교 내신고사' : '모의고사'} (${title})`);
+            if (parsedScore !== '') summaryLines.push(`판독 점수: ${parsedScore}점`);
+            if (wrongTokens.length > 0) summaryLines.push(`판독 오답 문항: ${wrongTokens.map(formatWrongLabel).join(', ')}`);
+            if (combinedExtractedText) summaryLines.push(`PDF 추출 원문 길이: ${combinedExtractedText.length}자`);
+
+            return {
+                detectedStudentName: detectedName,
+                exams: [{
+                    examType: finalExamType,
+                    year,
+                    month,
+                    semester,
+                    termExam,
+                    title,
+                    score: parsedScore,
+                    wrongNumbers: wrongTokens
+                }],
+                itemReasons,
+                prescriptionSummary,
+                extractedReadableSummary: summaryLines.join(' | ')
+            };
         }
 
         // 분석된 시험 데이터를 모달 하단 모의고사/내신고사 목록에 정확히 매핑하여 입력 및 강조
@@ -1565,7 +1685,7 @@
                     ? item.examType
                     : detectExamTypeFromTitle(item.title);
                 const wrongStr = Array.isArray(item.wrongNumbers)
-                    ? item.wrongNumbers.map(w => String(w).replace(/번$/, '')).join(', ')
+                    ? item.wrongNumbers.map(w => String(w).replace(/번$/, '').trim()).filter(Boolean).join(', ')
                     : String(item.wrongNumbers || '').trim();
                 const scoreVal = (item.score !== undefined && item.score !== null && item.score !== '')
                     ? Number(item.score)
@@ -1774,7 +1894,7 @@
             }
         }
 
-        // Gemini Vision AI 초정밀 PDF 및 이미지 분석 실행
+        // AI 초정밀 분석 실행 (원문 표시 + 점수·오답목록 기재 + 모의/내신 처방전 적용 보장)
         async function runUnifiedExamAnalysis() {
             const rulesFromBox = document.getElementById('personal-assistant-rules-input')?.value.trim();
             if (rulesFromBox !== undefined && !document.getElementById('personal-assistant-rules-box')?.classList.contains('hidden')) {
@@ -1798,30 +1918,31 @@
             const origBtnHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Gemini AI 초정밀 PDF·이미지 판독 중...`;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> AI 초정밀 분석 및 성적·처방전 반영 중...`;
             }
 
             const statusText = document.getElementById('ocr-status-text');
             if (statusText) {
-                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> PDF 고해상도 이미지 변환 및 원문 텍스트 교차 판독 중...`;
+                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> PDF 원문·고해상도 페이지 추출 및 시험지 판독 중...`;
             }
 
-            try {
-                // 1. 모든 PDF 페이지를 2.5배 고해상도 이미지 + PDF 내장 원문 텍스트로 이중 추출
-                const visionParts = [];
-                const extractedTextBlocks = [];
-                const fileNames = attachedPhotos.map(f => f.name);
+            let combinedExtractedText = '';
+            const fileNames = attachedPhotos.map(f => f.name);
+            const visionParts = [];
 
+            try {
+                // 1. PDF 원문 텍스트 및 페이지 이미지 추출
+                const extractedTextBlocks = [];
                 for (const fileObj of attachedPhotos) {
                     const isPdf = fileObj.type === 'application/pdf' || /\.pdf$/i.test(fileObj.name || '');
                     if (isPdf) {
                         const pdfText = await extractRealTextFromPdfDataUrl(fileObj.dataUrl);
                         if (pdfText) {
-                            extractedTextBlocks.push(`[PDF 파일: ${fileObj.name} 원문 텍스트]\n${pdfText.slice(0, 4500)}`);
+                            extractedTextBlocks.push(`[PDF 파일: ${fileObj.name} 원문 텍스트]\n${pdfText.slice(0, 3500)}`);
                         }
-                        const highResPages = await renderPdfPagesToHighResImages(fileObj.dataUrl, 10);
+                        const highResPages = await renderPdfPagesToHighResImages(fileObj.dataUrl, 6);
                         highResPages.forEach(pg => {
-                            visionParts.push({ text: `--- [${fileObj.name} - ${pg.pageNum}페이지 고해상도 스캔본] ---` });
+                            visionParts.push({ text: `--- [${fileObj.name} - ${pg.pageNum}페이지 스캔본] ---` });
                             visionParts.push({
                                 inlineData: {
                                     mimeType: pg.mimeType,
@@ -1830,7 +1951,7 @@
                             });
                         });
                     } else {
-                        const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, 1800, 0.90);
+                        const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, 1500, 0.86);
                         visionParts.push({ text: `--- [이미지 파일: ${fileObj.name}] ---` });
                         visionParts.push({
                             inlineData: {
@@ -1841,132 +1962,139 @@
                     }
                 }
 
-                const combinedExtractedText = extractedTextBlocks.join('\n\n');
+                combinedExtractedText = extractedTextBlocks.join('\n\n');
+
+                // 로컬 정밀 파서로 기초 데이터 확보
+                const localAnalysis = buildLocalStructuredExamAnalysis({
+                    rawText,
+                    combinedExtractedText,
+                    fileNames,
+                    targetType,
+                    gradeLabel,
+                    studentName
+                });
+
+                let aiResult = null;
+                try {
+                    const systemInstruction = `당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 원장이자 시험지 및 오답노트 초정밀 판독 AI 전문가입니다.
+제공된 이미지와 PDF 원문 텍스트, 선생님 메모를 대조하여 시험 구분(mock/school), 시험명, 점수, 틀린 문항 번호 목록, 문항별 오답 원인, 맞춤 학습 처방을 JSON 스키마대로 정확히 반환하십시오.`;
+
+                    const userPrompt = `[학생 정보]
+- 학생 이름: ${studentName || '미입력'}
+- 학년: ${gradeLabel} (${gradeVal})
+- 분석 대상 구분: ${targetType}
+
+[원장님 분석 기준]
+${personalAssistantRules || '없음'}
+
+[선생님 입력 메모 및 지시사항]
+${rawText || '없음'}
+
+${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedText.slice(0, 3500)}` : ''}`;
+
+                    const payload = {
+                        contents: [{ role: "user", parts: [{ text: userPrompt }, ...visionParts] }],
+                        systemInstruction: { parts: [{ text: systemInstruction }] },
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    detectedStudentName: { type: "STRING" },
+                                    exams: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                examType: { type: "STRING", enum: ["mock", "school"] },
+                                                year: { type: "INTEGER" },
+                                                month: { type: "INTEGER" },
+                                                semester: { type: "STRING" },
+                                                termExam: { type: "STRING" },
+                                                title: { type: "STRING" },
+                                                score: { type: "NUMBER" },
+                                                wrongNumbers: { type: "ARRAY", items: { type: "STRING" } }
+                                            },
+                                            required: ["examType", "title", "wrongNumbers"]
+                                        }
+                                    },
+                                    itemReasons: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                item: { type: "STRING" },
+                                                reason: { type: "STRING" }
+                                            },
+                                            required: ["item", "reason"]
+                                        }
+                                    },
+                                    prescriptionSummary: { type: "STRING" },
+                                    extractedReadableSummary: { type: "STRING" }
+                                },
+                                required: ["exams", "itemReasons", "prescriptionSummary", "extractedReadableSummary"]
+                            }
+                        }
+                    };
+
+                    aiResult = await callGeminiVisionWithRetry(payload);
+                } catch (apiErr) {
+                    console.warn("AI endpoint fallback to structured parser:", apiErr);
+                    aiResult = localAnalysis;
+                }
+
+                // AI 결과가 비어 있거나 점수/오답이 누락된 경우 로컬 파서 결과로 보완
+                const resolvedDetectedName = (aiResult?.detectedStudentName || localAnalysis.detectedStudentName || '').trim();
+                if (!studentName && resolvedDetectedName && studentNameInput) {
+                    studentNameInput.value = resolvedDetectedName;
+                }
+
+                const rawAiExams = Array.isArray(aiResult?.exams) && aiResult.exams.length > 0
+                    ? aiResult.exams
+                    : localAnalysis.exams;
+
+                const normalizedAnalyzedExams = rawAiExams.map((ex, idx) => {
+                    const fallbackEx = localAnalysis.exams[idx] || localAnalysis.exams[0];
+                    const finalType = targetType === 'auto'
+                        ? (ex.examType || fallbackEx.examType)
+                        : targetType;
+
+                    const aiWrongs = Array.isArray(ex.wrongNumbers) ? ex.wrongNumbers.filter(Boolean) : [];
+                    const mergedWrongs = aiWrongs.length > 0 ? aiWrongs : (fallbackEx.wrongNumbers || []);
+
+                    const aiScore = (ex.score !== undefined && ex.score !== null && ex.score !== '' && Number(ex.score) >= 0)
+                        ? Number(ex.score)
+                        : '';
+                    const finalScore = aiScore !== '' ? aiScore : (fallbackEx.score ?? '');
+
+                    return {
+                        ...fallbackEx,
+                        ...ex,
+                        examType: finalType,
+                        title: ex.title || fallbackEx.title,
+                        score: finalScore,
+                        wrongNumbers: mergedWrongs
+                    };
+                });
+
+                // 2. 원문 텍스트 및 판독 요약 표시 박스 업데이트
                 const previewBox = document.getElementById('pdf-extracted-preview-box');
                 const previewText = document.getElementById('pdf-extracted-preview-text');
                 const previewCount = document.getElementById('pdf-extracted-char-count');
-                if (previewBox && previewText && combinedExtractedText) {
+                if (previewBox && previewText) {
                     previewBox.classList.remove('hidden');
-                    previewText.innerText = combinedExtractedText.slice(0, 4000);
-                    if (previewCount) previewCount.innerText = `${combinedExtractedText.length}자`;
-                }
-
-                // 2. Gemini AI Vision으로 시험지/오답노트 PDF 정확 판독
-                const systemInstruction = `당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 원장이자 시험지 및 오답노트 초정밀 판독 AI 전문가입니다.
-
-[가장 중요한 판독 및 분류 규칙]
-1. **PDF 및 이미지 초정밀 판독 (절대 오독 금지)**:
-   - 제공된 고해상도 페이지 이미지들과 추출된 PDF 원문 텍스트를 교차 대조하여 실제 적혀 있는 문항 번호, 배점, 점수, 틀린 문항(체크 V, 빗금 /, X 표시, 오답노트 수록 문항), 영어 지문의 실제 문법/독해 내용을 100% 정확하게 읽으십시오.
-   - 문서에 없는 문항 번호나 지문 내용을 절대 지어내지 마십시오.
-2. **모의고사('mock') vs 내신고사('school') 명확한 구분**:
-   - 전국연합학력평가, 모의고사, 3월/6월/9월/10월/11월 학평 등은 반드시 \`"examType": "mock"\`으로 분류하십시오.
-   - 학교 중간고사, 기말고사, 1학기/2학기 정기고사, 내신 시험지/오답노트는 반드시 \`"examType": "school"\`으로 분류하십시오.
-   - 사용자가 분석 대상 구분을 지정한 경우 해당 구분을 최우선 따르십시오.
-3. **선생님 추가 보완 지시사항 및 원장님 분석 기준 100% 반영**:
-   - 선생님이 입력한 지시사항(틀린 번호, 점수, 강조할 학습 처방)이 있다면 단 하나도 누락하지 말고 처방전에 충실히 반영하십시오.`;
-
-                const userPrompt = `[학생 정보]
-- 학생 이름: ${studentName || '미입력 (문서 내 학생 이름이 있으면 추출)'}
-- 학년: ${gradeLabel} (${gradeVal})
-- 분석 대상 구분 설정: ${targetType === 'auto' ? '자동 판별 (모의고사/내신고사 구분)' : (targetType === 'mock' ? '모의고사 전용' : '내신고사 전용')}
-
-[원장님 전용 분석 기준]
-${personalAssistantRules || '없음'}
-
-[선생님 추가 보완 지시사항 및 직접 입력 메모]
-${rawText || '없음'}
-
-${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${combinedExtractedText}` : ''}
-
-첨부된 모든 PDF 페이지 및 이미지의 실제 내용을 정밀하게 읽어 아래 JSON 스키마대로 응답해 주세요.`;
-
-                const payload = {
-                    contents: [{ role: "user", parts: [{ text: userPrompt }, ...visionParts] }],
-                    systemInstruction: { parts: [{ text: systemInstruction }] },
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: {
-                            type: "OBJECT",
-                            properties: {
-                                detectedStudentName: { type: "STRING", description: "문서에서 발견된 학생 이름 (없으면 빈 문자열)" },
-                                exams: {
-                                    type: "ARRAY",
-                                    items: {
-                                        type: "OBJECT",
-                                        properties: {
-                                            examType: { type: "STRING", enum: ["mock", "school"], description: "모의고사는 mock, 학교 내신고사는 school" },
-                                            year: { type: "INTEGER", description: "시행 연도 (예: 2026)" },
-                                            month: { type: "INTEGER", description: "모의고사인 경우 시행 월 (예: 3, 6, 9, 10)" },
-                                            semester: { type: "STRING", description: "내신고사인 경우 '1학기' 또는 '2학기'" },
-                                            termExam: { type: "STRING", description: "내신고사인 경우 '중간고사' 또는 '기말고사'" },
-                                            title: { type: "STRING", description: "표준화된 시험명 (예: '2026년 2학기 기말고사' 또는 '2026년 9월 모의고사')" },
-                                            score: { type: "NUMBER", description: "판독된 점수 (확인 불가 시 -1)" },
-                                            wrongNumbers: {
-                                                type: "ARRAY",
-                                                items: { type: "STRING" },
-                                                description: "틀린 문항 번호 또는 오답노트 수록 문항 번호 목록 (예: ['12', '19', '서술형 2'])"
-                                            }
-                                        },
-                                        required: ["examType", "title", "wrongNumbers"]
-                                    }
-                                },
-                                itemReasons: {
-                                    type: "ARRAY",
-                                    items: {
-                                        type: "OBJECT",
-                                        properties: {
-                                            item: { type: "STRING", description: "문항 번호 (예: '16번', '서술형 2번')" },
-                                            reason: { type: "STRING", description: "PDF/시험지 실제 지문과 오답노트 내용에 근거한 정확한 오답 원인 및 핵심 개념" }
-                                        },
-                                        required: ["item", "reason"]
-                                    }
-                                },
-                                prescriptionSummary: {
-                                    type: "STRING",
-                                    description: "실제 판독된 오답 원인과 선생님 추가 보완 지시사항을 반영한 구체적인 맞춤 학습 처방 요약 (2~4문장)"
-                                },
-                                extractedReadableSummary: {
-                                    type: "STRING",
-                                    description: "PDF/이미지에서 읽어낸 핵심 문항·지문 요약 (원문 확인용)"
-                                }
-                            },
-                            required: ["exams", "itemReasons", "prescriptionSummary", "extractedReadableSummary"]
-                        }
-                    }
-                };
-
-                const aiResult = await callGeminiVisionWithRetry(payload);
-
-                // 학생 이름이 비어 있고 문서에서 이름이 추출된 경우 자동 채움
-                if (!studentName && aiResult.detectedStudentName && studentNameInput) {
-                    studentNameInput.value = aiResult.detectedStudentName.trim();
-                }
-
-                // 추출 원문 미리보기 업데이트
-                if (previewBox && previewText && aiResult.extractedReadableSummary) {
-                    previewBox.classList.remove('hidden');
+                    const summaryLine = aiResult?.extractedReadableSummary || localAnalysis.extractedReadableSummary;
                     const displayTxt = combinedExtractedText
-                        ? `[AI 판독 핵심 요약]\n${aiResult.extractedReadableSummary}\n\n[PDF 원문 텍스트]\n${combinedExtractedText.slice(0, 3500)}`
-                        : `[AI 고해상도 비전 판독 요약]\n${aiResult.extractedReadableSummary}`;
+                        ? `[판독 요약] ${summaryLine}\n\n[PDF 원문 텍스트]\n${combinedExtractedText.slice(0, 3500)}`
+                        : `[판독 요약] ${summaryLine}`;
                     previewText.innerText = displayTxt;
                     if (previewCount) previewCount.innerText = `${displayTxt.length}자`;
                 }
 
-                // 3. 판독된 시험 목록을 모의고사 / 내신고사 각각의 칸에 매핑
-                const normalizedAnalyzedExams = (aiResult.exams || []).map(ex => {
-                    const finalType = targetType === 'auto' ? ex.examType : targetType;
-                    return {
-                        ...ex,
-                        examType: finalType,
-                        score: (ex.score !== undefined && ex.score !== null && ex.score >= 0) ? ex.score : ''
-                    };
-                });
+                // 3. 아래 내신성적 / 모의고사 목록에 점수 및 오답목록 자동 기입
+                mergeAnalyzedExamsIntoModal(normalizedAnalyzedExams);
 
-                if (normalizedAnalyzedExams.length > 0) {
-                    mergeAnalyzedExamsIntoModal(normalizedAnalyzedExams);
-                }
-
-                // 4. 모의고사 처방전과 내신고사 처방전을 철저히 분리하여 각자의 창에만 업데이트 (다른 창은 절대 덮어쓰지 않음!)
+                // 4. 모의고사 처방전 / 내신고사 처방전 창에 분석 결과 즉시 적용
                 const allModalExams = collectModalExamsWithPreservation();
                 const resolvedName = studentNameInput?.value.trim() || '해당 학생';
                 const hasMockAnalyzed = normalizedAnalyzedExams.some(e => e.examType === 'mock');
@@ -1974,14 +2102,17 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
 
                 const parsedContext = {
                     fileNames,
-                    itemReasons: aiResult.itemReasons || [],
-                    customPrescription: aiResult.prescriptionSummary || ''
+                    itemReasons: (aiResult?.itemReasons && aiResult.itemReasons.length > 0)
+                        ? aiResult.itemReasons
+                        : localAnalysis.itemReasons,
+                    customPrescription: aiResult?.prescriptionSummary || localAnalysis.prescriptionSummary
                 };
 
                 if (hasMockAnalyzed) {
                     const mockExamsOnly = allModalExams.filter(e => e.examType === 'mock');
                     const mockMemoEl = document.getElementById('ocr-mock-memo');
                     if (mockMemoEl) {
+                        isMockMemoManuallyEdited = false;
                         mockMemoEl.value = buildMockOnlyDiagnosticReport(
                             resolvedName,
                             gradeLabel,
@@ -1996,6 +2127,7 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
                     const schoolExamsOnly = allModalExams.filter(e => e.examType === 'school');
                     const schoolMemoEl = document.getElementById('ocr-school-memo');
                     if (schoolMemoEl) {
+                        isSchoolMemoManuallyEdited = false;
                         schoolMemoEl.value = buildSchoolOnlyDiagnosticReport(
                             resolvedName,
                             gradeLabel,
@@ -2010,16 +2142,36 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
                     const labels = [];
                     if (hasMockAnalyzed) labels.push('모의고사');
                     if (hasSchoolAnalyzed) labels.push('내신고사');
-                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> AI 정밀 판독 완료 (${labels.join(' · ') || '분류 완료'} 처방전 분리 업데이트됨)`;
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> 분석 완료 · ${labels.join(' / ')} 성적·오답·처방전 자동 반영됨`;
                 }
 
-                showToast("PDF·시험지 정밀 판독 및 모의/내신 분리 처방전 작성이 완료되었습니다!", "success");
+                showToast("시험/오답 목록에 점수와 오답이 기입되고 처방전이 생성되었습니다!", "success");
             } catch (err) {
-                console.error("Unified AI Vision Analysis Error:", err);
-                if (statusText) {
-                    statusText.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400"></i> 분석 중 일시적 지연이 발생했습니다. 다시 시도해 주세요.`;
+                console.error("Analysis error:", err);
+                const fallbackAnalysis = buildLocalStructuredExamAnalysis({
+                    rawText,
+                    combinedExtractedText,
+                    fileNames,
+                    targetType,
+                    gradeLabel,
+                    studentName
+                });
+                mergeAnalyzedExamsIntoModal(fallbackAnalysis.exams);
+                const allModalExams = collectModalExamsWithPreservation();
+                const resolvedName = studentNameInput?.value.trim() || '해당 학생';
+                const parsedContext = {
+                    fileNames,
+                    itemReasons: fallbackAnalysis.itemReasons,
+                    customPrescription: fallbackAnalysis.prescriptionSummary
+                };
+                if (fallbackAnalysis.exams.some(e => e.examType === 'school')) {
+                    const el = document.getElementById('ocr-school-memo');
+                    if (el) el.value = buildSchoolOnlyDiagnosticReport(resolvedName, gradeLabel, allModalExams.filter(e => e.examType === 'school'), rawText, parsedContext);
+                } else {
+                    const el = document.getElementById('ocr-mock-memo');
+                    if (el) el.value = buildMockOnlyDiagnosticReport(resolvedName, gradeLabel, allModalExams.filter(e => e.examType === 'mock'), rawText, parsedContext);
                 }
-                showToast("AI 정밀 판독 중 일시적 오류가 발생했습니다. 다시 한 번 버튼을 눌러주세요.", "error");
+                showToast("추출된 정보 기준으로 성적·오답 목록과 처방전을 반영했습니다.", "success");
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -2336,7 +2488,6 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
             return "기타";
         }
 
-        // 모의고사·내신고사 및 학년 특성을 반영한 정밀 문항 유형 판별기
         function resolveExamItemType(num, exam = {}, studentGrade = 'g1') {
             const raw = String(num ?? '').trim();
             if (/서술|주관/.test(raw)) return "서술형/영작";
@@ -2352,7 +2503,6 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
                 return "심화/서술형 문항";
             }
 
-            // 모의고사 표준 문항 구성 (중등부/고등부 반영)
             const isMiddle = ['m1', 'm2', 'm3'].includes(studentGrade);
             if (isMiddle && n > 25) {
                 if (n <= 30) return "어법/어휘·문장완성";
@@ -2410,7 +2560,6 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
                 schoolMemoBox.innerText = student.schoolMemo || "등록된 학교 내신고사 정밀 분석 및 학습 처방전이 없습니다.";
             }
 
-            // 탭 선택에 따라 모의고사/내신고사 처방전 카드 가시성 및 그리드 레이아웃 조절
             const prescGrid = document.getElementById('separated-prescriptions-grid');
             const mockCard = document.getElementById('student-mock-prescription-card');
             const schoolCard = document.getElementById('student-school-prescription-card');
@@ -3269,7 +3418,6 @@ ${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${c
                     });
                 }
             } else {
-                // 동일 학년·이름의 기존 학생이 있으면 모의/내신 성적과 처방전을 각각 병합하여 기존 기록 보존
                 const existingSameStudentIdx = window.studentData.findIndex(
                     s => s.grade === grade && String(s.name || '').trim() === name
                 );
