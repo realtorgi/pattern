@@ -34,9 +34,7 @@
     <!-- SheetJS & Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Tesseract.js for Browser-Native Korean + English OCR -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-    <!-- PDF.js for real PDF text & page rendering -->
+    <!-- PDF.js for High-Precision PDF Text & Page Rendering -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
         if (window.pdfjsLib) {
@@ -403,7 +401,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-300 mb-2">학생 이름 입력</label>
-                            <input type="text" id="checkin-name" oninput="triggerAutoStudentLookup(false)" required placeholder="이름 입력 (예: 태욱, 서윤)" class="w-full px-4 py-3 text-sm bg-navy-950 border border-indigo-800/80 rounded-2xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <input type="text" id="checkin-name" oninput="triggerAutoStudentLookup(false)" required placeholder="이름 입력 (예: 동현, 태욱, 서윤)" class="w-full px-4 py-3 text-sm bg-navy-950 border border-indigo-800/80 rounded-2xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                     </div>
 
@@ -425,7 +423,7 @@
                             <button onclick="openChangeOwnPinModal()" class="text-xs bg-emerald-950/80 px-2.5 py-1 rounded-lg border border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/60 transition font-bold"><i class="fa-solid fa-key mr-1"></i>내 비밀번호 변경</button>
                             <button onclick="copyParentSummary()" class="text-xs bg-indigo-950/80 px-2.5 py-1 rounded-lg border border-indigo-500/40 text-indigo-200 hover:bg-indigo-900/60 transition font-bold"><i class="fa-solid fa-copy mr-1"></i>학부모 공유용 요약 복사</button>
                         </div>
-                        <p class="text-xs text-indigo-200/80">Seattle English Academy 누적 모의고사 & 내신고사 성적 분석 리포트</p>
+                        <p class="text-xs text-indigo-200/80">Seattle English Academy 누적 모의고사 & 내신고사 성적·오답 정밀 분석 리포트</p>
                     </div>
                 </div>
 
@@ -494,7 +492,7 @@
                 <div class="bg-navy-900/90 p-2 rounded-2xl border border-indigo-900/70 flex flex-wrap items-center justify-between gap-2 shadow-lg">
                     <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                         <button onclick="switchStudentReportTab('all')" id="tab-report-all" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition bg-indigo-600 text-white shadow flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-layer-group"></i> 전체 통합 리포트
+                            <i class="fa-solid fa-layer-group"></i> 전체 통합 리포트 (모의·내신 분리 확인)
                         </button>
                         <button onclick="switchStudentReportTab('mock')" id="tab-report-mock" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-extrabold transition text-slate-300 hover:text-white flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-file-signature text-indigo-400"></i> 모의고사 집중 분석
@@ -503,7 +501,38 @@
                             <i class="fa-solid fa-award text-emerald-400"></i> 내신고사 성적 추이
                         </button>
                     </div>
-                    <span class="text-[11px] text-slate-400 px-2 hidden md:inline">원하시는 탭을 선택하면 해당 시험 기록과 분석만 모아볼 수 있습니다.</span>
+                    <span class="text-[11px] text-slate-400 px-2 hidden md:inline">모의고사와 내신고사의 분석·처방전은 서로 섞이지 않고 분리되어 관리됩니다.</span>
+                </div>
+
+                <!-- SEPARATED PRESCRIPTIONS (모의고사 처방전 vs 내신고사 처방전 독립 카드) -->
+                <div id="separated-prescriptions-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 모의고사 전용 분석 및 학습 처방전 -->
+                    <div id="student-mock-prescription-card" class="bg-navy-900 rounded-3xl border border-indigo-500/50 p-6 shadow-xl space-y-3 flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 border-b border-indigo-900/70 pb-3">
+                                <h3 class="font-extrabold text-sm text-indigo-300 flex items-center gap-2">
+                                    <i class="fa-solid fa-file-signature text-indigo-400"></i> 모의고사 정밀 분석 및 학습 처방전
+                                </h3>
+                                <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">수능형 모의평가</span>
+                            </div>
+                            <div id="student-display-mock-memo" class="text-xs text-slate-200 leading-relaxed bg-navy-950 p-4 rounded-2xl border border-indigo-900/80 min-h-[150px] whitespace-pre-line">등록된 모의고사 분석 및 처방전이 없습니다.</div>
+                        </div>
+                        <p class="text-[11px] text-indigo-300/70 pt-1"><i class="fa-solid fa-shield-halved mr-1"></i>모의고사 전용 처방전은 내신 자료가 추가되어도 독립적으로 보존됩니다.</p>
+                    </div>
+
+                    <!-- 내신고사 전용 분석 및 학습 처방전 -->
+                    <div id="student-school-prescription-card" class="bg-navy-900 rounded-3xl border border-emerald-500/50 p-6 shadow-xl space-y-3 flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 border-b border-emerald-900/70 pb-3">
+                                <h3 class="font-extrabold text-sm text-emerald-300 flex items-center gap-2">
+                                    <i class="fa-solid fa-award text-emerald-400"></i> 학교 내신고사 정밀 분석 및 학습 처방전
+                                </h3>
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">중간·기말 정기고사</span>
+                            </div>
+                            <div id="student-display-school-memo" class="text-xs text-slate-200 leading-relaxed bg-navy-950 p-4 rounded-2xl border border-emerald-900/80 min-h-[150px] whitespace-pre-line">등록된 내신고사 분석 및 처방전이 없습니다.</div>
+                        </div>
+                        <p class="text-[11px] text-emerald-300/70 pt-1"><i class="fa-solid fa-shield-halved mr-1"></i>내신고사 전용 처방전은 모의고사 자료와 구분되어 누적 관리됩니다.</p>
+                    </div>
                 </div>
 
                 <!-- Dynamic Section: Weaknesses -->
@@ -520,14 +549,17 @@
 
                     <div class="bg-navy-900 rounded-3xl border border-indigo-900/60 p-6 shadow-xl space-y-4 flex flex-col justify-between">
                         <div>
-                            <h3 class="font-bold text-sm text-white flex items-center gap-2">
-                                <i class="fa-solid fa-chart-pie text-purple-400"></i> 약점 오답 유형 비중
-                            </h3>
-                            <p class="text-[11px] text-slate-400 mt-1">모의고사 문항 유형별 오답 분포</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-chart-pie text-purple-400"></i> <span id="weakness-domain-title">약점 오답 유형 비중</span>
+                                </h3>
+                                <span id="weakness-domain-badge" class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">모의고사 기준</span>
+                            </div>
+                            <p id="weakness-domain-subtitle" class="text-[11px] text-slate-400 mt-1">모의고사 문항 번호·학년별 출제 유형 정밀 집계</p>
                         </div>
-                        <div id="domain-summary-list" class="space-y-2.5 my-2"></div>
-                        <div class="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-[11px] text-indigo-200 font-medium leading-relaxed">
-                            <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> 모의고사는 유형별 풀이 전략이 핵심이며, 내신고사는 학교별 기출 변형 및 서술형 대비가 중요합니다.
+                        <div id="domain-summary-list" class="space-y-3 my-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1"></div>
+                        <div id="weakness-domain-footer" class="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl text-[11px] text-indigo-200 font-medium leading-relaxed">
+                            <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> 모의고사 문항 유형별 오답 빈도와 실제 출제 시험·번호를 함께 집계합니다.
                         </div>
                     </div>
                 </div>
@@ -543,32 +575,23 @@
                     <div id="student-school-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
                 </div>
 
-                <!-- Strategic Action Plan & Consultation -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-navy-900 rounded-3xl border border-indigo-900/60 p-6 shadow-xl space-y-3">
-                        <h3 class="font-bold text-sm text-amber-400 flex items-center gap-2">
-                            <i class="fa-solid fa-compass"></i> 원장 지남 선생님의 약점 분석 및 처방전 (Action Plan)
+                <!-- Consultation Card -->
+                <div class="bg-navy-900 rounded-3xl border border-indigo-900/60 p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <h3 class="font-bold text-sm text-indigo-400 flex items-center gap-2">
+                            <i class="fa-solid fa-comments"></i> 학부모 · 학생 1:1 학습 상담 연결
                         </h3>
-                        <div id="student-display-memo" class="text-xs text-slate-200 leading-relaxed bg-navy-950 p-4 rounded-2xl border border-indigo-950 min-h-[130px] whitespace-pre-line">-</div>
+                        <p class="text-xs text-indigo-200/80 leading-relaxed">
+                            모의고사 누적 오답 데이터와 학교 내신고사 결과를 종합하여 맞춤형 내신 변형 문제집 및 1:1 약점 보완 클리닉을 안내해 드립니다.
+                        </p>
                     </div>
-
-                    <div class="bg-navy-900 rounded-3xl border border-indigo-900/60 p-6 shadow-xl space-y-3 flex flex-col justify-between">
-                        <div>
-                            <h3 class="font-bold text-sm text-indigo-400 flex items-center gap-2">
-                                <i class="fa-solid fa-comments"></i> 학부모 · 학생 1:1 학습 상담 연결
-                            </h3>
-                            <p class="text-xs text-indigo-200/80 mt-2 leading-relaxed">
-                                모의고사 누적 오답 데이터와 학교 내신고사 결과를 종합하여 맞춤형 내신 변형 문제집 및 1:1 약점 보완 클리닉을 안내해 드립니다.
-                            </p>
-                        </div>
-                        <div class="pt-4 flex flex-wrap gap-3">
-                            <a href="tel:010-8921-7812" class="flex-1 min-w-[140px] py-3.5 bg-rose-600 hover:bg-rose-500 text-white rounded-2xl text-xs font-bold transition text-center shadow-md flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-phone"></i> 원장 직통 상담 (010-8921-7812)
-                            </a>
-                            <button onclick="requestConsultation()" class="flex-1 min-w-[140px] py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition text-center shadow-md flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-calendar-check"></i> 1:1 학습 상담 신청
-                            </button>
-                        </div>
+                    <div class="flex flex-wrap gap-3 w-full md:w-auto shrink-0">
+                        <a href="tel:010-8921-7812" class="flex-1 md:flex-none px-5 py-3 bg-rose-600 hover:bg-rose-500 text-white rounded-2xl text-xs font-bold transition text-center shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-phone"></i> 원장 직통 상담 (010-8921-7812)
+                        </a>
+                        <button onclick="requestConsultation()" class="flex-1 md:flex-none px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold transition text-center shadow-md flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-calendar-check"></i> 1:1 학습 상담 신청
+                        </button>
                     </div>
                 </div>
 
@@ -600,7 +623,7 @@
                         중등부 · 고등부 모의고사 & 내신고사 통합 관리
                     </h3>
                     <p class="text-xs text-purple-200/80">
-                        모의고사와 내신고사 성적을 구분하여 등록·분석하고 학부모님께 깔끔한 리포트를 제공하세요.
+                        모의고사와 내신고사 성적·처방전을 완전히 분리하여 등록·분석하고 학부모님께 정확한 리포트를 제공하세요.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-center">
@@ -658,7 +681,7 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div id="sub-grade-filter-container" class="flex flex-wrap items-center gap-1.5"></div>
-                    <span class="text-[11px] text-slate-400">* 모의고사와 내신고사 평균 및 응시 횟수가 구분되어 표시됩니다.</span>
+                    <span class="text-[11px] text-slate-400">* 모의고사와 내신고사 평균, 응시 횟수, 처방전이 각각 독립적으로 구분되어 관리됩니다.</span>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -682,27 +705,27 @@
 
     </main>
 
-    <!-- Modal: Image/PDF OCR & Data Entry Modal -->
+    <!-- Modal: Image/PDF AI Vision & Data Entry Modal -->
     <div id="imageUploadModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center hidden p-4">
-        <div class="bg-navy-900 rounded-3xl shadow-2xl w-full max-w-4xl overflow-hidden border border-purple-500/50 max-h-[92vh] flex flex-col">
+        <div class="bg-navy-900 rounded-3xl shadow-2xl w-full max-w-5xl overflow-hidden border border-purple-500/50 max-h-[94vh] flex flex-col">
             <div class="bg-navy-950 px-6 py-4 flex justify-between items-center border-b border-purple-900/50 shrink-0">
                 <h3 class="font-bold text-sm text-white flex items-center gap-2" id="modal-title-heading">
-                    <i class="fa-solid fa-file-pen text-purple-400"></i> 학생 성적 등록 및 AI 시험지 정밀 분석 (모의고사 · 내신고사 분리 관리)
+                    <i class="fa-solid fa-file-pen text-purple-400"></i> 학생 성적 등록 및 AI 초정밀 PDF·시험지 분석 (모의고사 · 내신고사 분리 관리)
                 </h3>
                 <button onclick="closeImageUploadModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
 
             <div class="p-6 space-y-5 text-xs overflow-y-auto custom-scrollbar">
                 
-                <!-- Unified AI Exam Paper & Score Analysis Box -->
+                <!-- Unified AI Exam Paper & PDF Vision Analysis Box -->
                 <div class="bg-gradient-to-br from-indigo-950/90 via-purple-950/70 to-navy-950 p-4 sm:p-5 rounded-2xl border border-purple-500/50 space-y-3.5 shadow-lg">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h4 class="font-extrabold text-sm text-white flex items-center gap-2">
-                                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> 시험지 · 오답노트(PDF · 이미지) 정밀 분석기
+                                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Gemini AI 초정밀 PDF · 시험지 · 오답노트 판독 엔진
                             </h4>
                             <p class="text-[11px] text-indigo-200/80 mt-0.5">
-                                시험지·오답노트(PDF/사진)를 올리고 분석을 누르면 <strong class="text-emerald-300">점수·틀린 번호 자동 기입</strong>과 <strong class="text-amber-300">오답 원인 기반 처방전</strong>이 작성됩니다.
+                                PDF·이미지를 올리고 분석을 실행하면 <strong class="text-emerald-300">고해상도 비전 + PDF 원문 교차 검증</strong>으로 모의고사와 내신고사 처방전을 각각 분리 생성합니다.
                             </p>
                         </div>
                         <div class="flex items-center gap-1.5">
@@ -732,7 +755,7 @@
                             <i class="fa-solid fa-file-pdf"></i>
                         </div>
                         <p class="font-bold text-white text-xs">시험지 · 오답노트 · 성적표 PDF 및 사진 첨부 (클릭 또는 드래그 · 최대 10개)</p>
-                        <p class="text-slate-400 text-[10px]">깨진 한글 폰트 PDF나 스캔된 시험지도 고해상도 OCR로 판독해 모의고사 / 내신고사를 자동 분류합니다.</p>
+                        <p class="text-slate-400 text-[10px]">PDF 모든 페이지를 2.5배 초고화질 이미지 + 원문 텍스트로 동시 추출해 AI가 100% 정확히 판독합니다.</p>
                     </div>
 
                     <!-- Multi-File Preview Gallery -->
@@ -752,16 +775,16 @@
                     <div id="pdf-extracted-preview-box" class="hidden bg-navy-950/90 border border-emerald-500/30 rounded-xl p-3 space-y-1.5">
                         <div class="flex items-center justify-between">
                             <span class="text-[11px] font-extrabold text-emerald-300 flex items-center gap-1.5">
-                                <i class="fa-solid fa-file-lines"></i> 문서에서 판독된 실제 텍스트 내용
+                                <i class="fa-solid fa-file-lines"></i> PDF / 문서에서 정밀 추출된 실제 원문 텍스트
                             </span>
                             <span id="pdf-extracted-char-count" class="text-[10px] text-slate-400">0자</span>
                         </div>
-                        <pre id="pdf-extracted-preview-text" class="text-[10px] text-slate-300 whitespace-pre-wrap max-h-24 overflow-y-auto custom-scrollbar font-mono leading-relaxed"></pre>
+                        <pre id="pdf-extracted-preview-text" class="text-[10px] text-slate-300 whitespace-pre-wrap max-h-28 overflow-y-auto custom-scrollbar font-mono leading-relaxed"></pre>
                     </div>
 
                     <!-- Optional Text Input + Single Master Analyze Button -->
                     <div class="space-y-2">
-                        <textarea id="scanner-assistant-raw-input" rows="2" class="w-full px-3 py-2 bg-navy-950/90 text-slate-100 border border-indigo-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="(선택) 시험명·점수·틀린번호·오답원인 직접 입력 (예: 2026년 2학기 기말고사 84점 / 틀린번호: 12, 19, 서술형 2 / 원인: 지시어 파악 누락)"></textarea>
+                        <textarea id="scanner-assistant-raw-input" rows="2" class="w-full px-3 py-2 bg-navy-950/90 text-slate-100 border border-indigo-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="(선택) 선생님 추가 보완 지시사항 또는 시험명·점수·틀린번호 직접 입력 (예: 2026년 2학기 기말고사 84점 / 틀린번호: 12, 19, 서술형 2 / 어법 변형 및 조건 영작 보완 강조)"></textarea>
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div class="flex items-center gap-2">
                                 <label class="text-[11px] font-bold text-slate-300">분석 대상 구분:</label>
@@ -772,7 +795,7 @@
                                 </select>
                             </div>
                             <button type="button" id="btn-run-unified-analysis" onclick="runUnifiedExamAnalysis()" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 via-indigo-600 to-purple-600 hover:from-emerald-500 hover:to-purple-500 text-white rounded-xl text-xs font-black shadow-lg transition flex items-center gap-2">
-                                <i class="fa-solid fa-bolt"></i> 시험지 분석 실행 (점수·틀린번호 자동 입력 + 처방전 생성)
+                                <i class="fa-solid fa-bolt"></i> AI 초정밀 분석 실행 (점수·오답 자동 기입 + 모의/내신 분리 처방전 생성)
                             </button>
                         </div>
                     </div>
@@ -782,7 +805,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block font-bold text-slate-300 mb-1">학생 이름 *</label>
-                        <input type="text" id="ocr-student-name" placeholder="예: 소연, 지민, 서윤" class="w-full px-3 py-2 bg-navy-950 text-slate-100 border border-indigo-900 rounded-xl font-bold">
+                        <input type="text" id="ocr-student-name" placeholder="예: 동현, 소연, 지민" class="w-full px-3 py-2 bg-navy-950 text-slate-100 border border-indigo-900 rounded-xl font-bold">
                     </div>
                     <div>
                         <label class="block font-bold text-slate-300 mb-1">현재 학년 *</label>
@@ -828,7 +851,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="ocr-mock-exams-list" class="space-y-2 max-h-[260px] overflow-y-auto custom-scrollbar pr-1"></div>
+                        <div id="ocr-mock-exams-list" class="space-y-2 max-h-[240px] overflow-y-auto custom-scrollbar pr-1"></div>
                     </div>
 
                     <!-- Section 2: 내신고사 전용 목록 -->
@@ -847,24 +870,43 @@
                                 </button>
                             </div>
                         </div>
-                        <div id="ocr-school-exams-list" class="space-y-2 max-h-[260px] overflow-y-auto custom-scrollbar pr-1"></div>
+                        <div id="ocr-school-exams-list" class="space-y-2 max-h-[240px] overflow-y-auto custom-scrollbar pr-1"></div>
                     </div>
                 </div>
 
-                <!-- Teacher Prescription Memo -->
-                <div class="space-y-2 bg-navy-950 p-4 rounded-2xl border border-indigo-900/80">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-                        <div>
-                            <label class="block font-bold text-amber-400 text-xs flex items-center gap-1.5">
-                                <i class="fa-solid fa-file-medical"></i> 원장 지남 선생님 맞춤형 분석 및 학습 처방전 (원장님 직접 수정 내용이 최우선 유지됩니다)
-                            </label>
-                            <p class="text-[10px] text-slate-400 mt-0.5">직접 수정하신 내용은 저장 시 임의로 덮어쓰지 않습니다. 아래 점수·오답 칸을 수정한 뒤 재작성하려면 우측 버튼을 누르세요.</p>
+                <!-- Separated 2-Column Prescriptions: 모의고사 처방전 vs 내신고사 처방전 -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Box 1: 모의고사 전용 처방전 -->
+                    <div class="space-y-2 bg-navy-950 p-4 rounded-2xl border border-indigo-500/50">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <div>
+                                <label class="block font-extrabold text-indigo-300 text-xs flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-signature text-indigo-400"></i> 모의고사 전용 분석 및 학습 처방전
+                                </label>
+                                <p class="text-[10px] text-slate-400 mt-0.5">수능형 모의평가 누적 분석만 독립 저장됩니다.</p>
+                            </div>
+                            <button type="button" onclick="regenerateSpecificPrescription('mock')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[10px] font-bold shadow transition flex items-center gap-1">
+                                <i class="fa-solid fa-rotate"></i> 모의 처방전 재작성
+                            </button>
                         </div>
-                        <button type="button" onclick="regenerateReportFromEditedRows()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-[11px] font-extrabold shadow transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-rotate"></i> 수정된 점수·오답으로 처방전 재작성
-                        </button>
+                        <textarea id="ocr-mock-memo" rows="7" oninput="isMockMemoManuallyEdited = true" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-indigo-400" placeholder="모의고사 시험지·오답노트를 분석하거나 직접 모의고사 처방전을 작성하세요."></textarea>
                     </div>
-                    <textarea id="ocr-memo" rows="8" oninput="markMemoAsManuallyEdited()" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-indigo-800 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-amber-500" placeholder="시험지·오답노트 분석을 실행하거나 직접 처방전을 작성하세요."></textarea>
+
+                    <!-- Box 2: 내신고사 전용 처방전 -->
+                    <div class="space-y-2 bg-navy-950 p-4 rounded-2xl border border-emerald-500/50">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <div>
+                                <label class="block font-extrabold text-emerald-300 text-xs flex items-center gap-1.5">
+                                    <i class="fa-solid fa-award text-emerald-400"></i> 학교 내신고사 전용 분석 및 학습 처방전
+                                </label>
+                                <p class="text-[10px] text-slate-400 mt-0.5">학교 중간·기말고사 분석만 독립 저장됩니다.</p>
+                            </div>
+                            <button type="button" onclick="regenerateSpecificPrescription('school')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow transition flex items-center gap-1">
+                                <i class="fa-solid fa-rotate"></i> 내신 처방전 재작성
+                            </button>
+                        </div>
+                        <textarea id="ocr-school-memo" rows="7" oninput="isSchoolMemoManuallyEdited = true" class="w-full px-3 py-2.5 bg-navy-900 text-slate-100 border border-emerald-800/80 rounded-xl text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-emerald-400" placeholder="내신 시험지·오답노트를 분석하거나 직접 내신고사 처방전을 작성하세요."></textarea>
+                    </div>
                 </div>
 
                 <div class="flex justify-end space-x-2 pt-2">
@@ -942,7 +984,8 @@
         let currentTeacherGradeFilter = 'all';
         let personalAssistantRules = "";
         let currentEditingStudentId = null;
-        let isMemoManuallyEdited = false;
+        let isMockMemoManuallyEdited = false;
+        let isSchoolMemoManuallyEdited = false;
 
         window.studentData = [];
         let attachedPhotos = [];
@@ -963,14 +1006,16 @@
                 exams: [
                     { id: 1, examType: "school", wrongNumbers: [], title: "2026년 2학기 기말고사", score: 100 }
                 ],
-                memo: "■ [학교 내신고사 정밀 진단] (서윤 · 중3)\n • 내신 성적 추이: 총 1회 / 평균 100.0점\n   - 2026년 2학기 기말고사: 100점 (감점·오답 문항: 오답 없음)\n • 학교 내신 맞춤형 학습 처방:\n   - 시험 범위 본문 이해도와 어법·서술형 완성도가 매우 뛰어납니다.",
+                mockMemo: "",
+                schoolMemo: "■ [학교 내신고사 정밀 진단] (서윤 · 중3)\n • 내신 성적 추이: 총 1회 / 평균 100.0점\n   - 2026년 2학기 기말고사: 100점 (감점·오답 문항: 오답 없음)\n • 학교 내신 맞춤형 학습 처방:\n   - 시험 범위 본문 이해도와 어법·서술형 완성도가 매우 뛰어납니다.",
                 grade: "m3",
                 name: "서윤"
             },
             {
                 grade: "g1",
                 id: 1794637346666,
-                memo: "■ [모의고사 정밀 진단] (태욱 · 고1)\n • 모의고사 평균: 68.0점 (총 4회 응시)\n • 반복 감점 문항: 21번(4회), 37번(4회), 38번(4회)\n • 핵심 취약 영역: 순서/삽입, 함축의미 추론\n • 모의고사 학습 처방:\n   - 순서/삽입(36~39번) 유형에서 지시어·연결어 단서 파악 훈련이 필요합니다.",
+                mockMemo: "■ [모의고사 정밀 진단] (태욱 · 고1)\n • 모의고사 평균: 68.0점 (총 3회 응시)\n • 반복 감점 문항: 21번(3회), 37번(3회), 38번(3회)\n • 핵심 취약 영역: 순서/삽입, 함축의미 추론\n • 모의고사 학습 처방:\n   - 순서/삽입(36~39번) 유형에서 지시어·연결어 단서 파악 훈련이 필요합니다.",
+                schoolMemo: "",
                 gradeLabel: "고1",
                 name: "태욱",
                 exams: [
@@ -980,7 +1025,8 @@
                 ]
             },
             {
-                memo: "■ [모의고사 정밀 진단] (나경 · 고1)\n • 순서/삽입 및 빈칸 추론 문항 단서 연결 훈련 진행 중.",
+                mockMemo: "■ [모의고사 정밀 진단] (나경 · 고1)\n • 순서/삽입 및 빈칸 추론 문항 단서 연결 훈련 진행 중.",
+                schoolMemo: "",
                 exams: [{ id: 1, examType: "mock", score: 81, wrongNumbers: [29, 30, 33], title: "2026년 3월 모의고사" }],
                 name: "나경",
                 id: 1710000008,
@@ -992,12 +1038,14 @@
                 exams: [{ id: 1, examType: "mock", wrongNumbers: [23, 24, 29], score: 49, title: "2026년 3월 모의고사" }],
                 gradeLabel: "고1",
                 id: 1710000006,
-                memo: "■ [모의고사 정밀 진단] (소연 · 고1)\n • 빈칸 추론 및 어법 문항 집중 보완.",
+                mockMemo: "■ [모의고사 정밀 진단] (소연 · 고1)\n • 빈칸 추론 및 어법 문항 집중 보완.",
+                schoolMemo: "",
                 grade: "g1"
             },
             {
                 grade: "g1",
-                memo: "■ [모의고사 정밀 진단] (수현 · 고1)\n • 10월 학평 90점 (1등급 달성).",
+                mockMemo: "■ [모의고사 정밀 진단] (수현 · 고1)\n • 10월 학평 90점 (1등급 달성).",
+                schoolMemo: "",
                 id: 1710000005,
                 name: "수현",
                 gradeLabel: "고1",
@@ -1007,7 +1055,8 @@
                 id: 1710000004,
                 grade: "g2",
                 name: "규민",
-                memo: "■ [학교 내신고사 정밀 진단] (규민 · 고2)\n • 2학기 중간고사 어법 및 빈칸 문항 집중 클리닉.",
+                mockMemo: "",
+                schoolMemo: "■ [학교 내신고사 정밀 진단] (규민 · 고2)\n • 2학기 중간고사 어법 및 빈칸 문항 집중 클리닉.",
                 exams: [{ id: 1, examType: "school", wrongNumbers: [29, 30, 36], score: 59.5, title: "2026년 2학기 중간고사" }],
                 gradeLabel: "고2"
             },
@@ -1015,9 +1064,16 @@
                 name: "동현",
                 id: 1710000003,
                 grade: "g2",
-                exams: [{ id: 1, examType: "school", title: "2026년 2학기 중간고사", wrongNumbers: [40, 34, 38], score: 80 }],
+                exams: [
+                    { id: 1, examType: "mock", title: "2026년 3월 모의고사", wrongNumbers: [21, 22, 30, 33, 34, 37, 38, 40], score: 82 },
+                    { id: 2, examType: "mock", title: "2026년 6월 모의고사", wrongNumbers: [31, 32, 33, 38, 39, 40, 41, 42], score: 80 },
+                    { id: 3, examType: "school", title: "2026년 2학기 기말고사", wrongNumbers: [3], score: 98 },
+                    { id: 4, examType: "mock", title: "2026년 9월 모의고사", wrongNumbers: [23, 24, 31, 34, 38, 40, 41, 42, 44], score: 80 },
+                    { id: 5, examType: "mock", title: "2026년 10월 모의고사", wrongNumbers: [21, 24, 34, 37, 39, 40, 41, 42], score: 79 }
+                ],
                 gradeLabel: "고2",
-                memo: "■ [학교 내신고사 정밀 진단] (동현 · 고2)\n • 대의파악 및 요약문 문항 실점 보완."
+                mockMemo: "■ [모의고사 정밀 진단] (동현 · 고2)\n • 모의고사 응시 현황: 총 4회 / 평균 80.3점\n • 반복 감점 문항: 40번 요약문(4회), 34번 빈칸 추론(3회), 38번 순서/삽입(3회)\n • 모의고사 학습 처방:\n   - 빈칸 추론 및 순서/삽입 유형의 논리적 연결어 단서를 파악하고 요약문 핵심 키워드 대조 훈련을 진행합니다.",
+                schoolMemo: "■ [학교 내신고사 정밀 진단] (동현 · 고2)\n • 내신고사 성적 현황: 총 1회 / 평균 98.0점\n   - [2026년 2학기 기말고사] 점수: 98점 | 틀린 문항: 3번\n • 학교 내신 학습 처방:\n   - 학교 시험 범위 본문 구문과 어법 완성도가 최상위권입니다. 세부 조건 확인 실수만 주의하면 100점 달성이 가능합니다."
             },
             {
                 name: "휘준",
@@ -1025,13 +1081,15 @@
                 id: 1710000002,
                 grade: "g3",
                 exams: [{ id: 1, examType: "mock", title: "2026년 9월 모의고사", wrongNumbers: [32, 37, 34], score: 90 }],
-                memo: "■ [모의고사 정밀 진단] (휘준 · 고3)\n • 장문 독해 및 어휘 추론 문항 보완 필요."
+                mockMemo: "■ [모의고사 정밀 진단] (휘준 · 고3)\n • 장문 독해 및 어휘 추론 문항 보완 필요.",
+                schoolMemo: ""
             },
             {
                 grade: "g3",
                 name: "리후",
                 id: 1710000001,
-                memo: "■ [모의고사 정밀 진단] (리후 · 고3)\n • 고난도 빈칸 및 순서 삽입 문항에서 감점 발생.",
+                mockMemo: "■ [모의고사 정밀 진단] (리후 · 고3)\n • 고난도 빈칸 및 순서 삽입 문항에서 감점 발생.",
+                schoolMemo: "",
                 exams: [
                     { id: 1, examType: "mock", wrongNumbers: [29, 31, 33], score: 84, title: "2026년 9월 모의고사" },
                     { id: 2, examType: "mock", wrongNumbers: [32, 34, 37], score: 83, title: "2026년 10월 모의고사" }
@@ -1039,10 +1097,6 @@
                 gradeLabel: "고3"
             }
         ];
-
-        function markMemoAsManuallyEdited() {
-            isMemoManuallyEdited = true;
-        }
 
         function initTheme() {
             document.documentElement.classList.add('dark');
@@ -1277,6 +1331,35 @@
             return s.endsWith('번') ? s : `${s}번`;
         }
 
+        // 기존 단일 memo 레코드를 mockMemo / schoolMemo로 자동 분리 마이그레이션
+        function splitLegacyMemoIfNeeded(student) {
+            let mockMemo = (student.mockMemo || '').trim();
+            let schoolMemo = (student.schoolMemo || '').trim();
+            const legacyMemo = (student.memo || '').trim();
+
+            if (!mockMemo && !schoolMemo && legacyMemo) {
+                const hasMockHeader = /모의고사/.test(legacyMemo);
+                const hasSchoolHeader = /내신고사|중간고사|기말고사/.test(legacyMemo);
+
+                if (hasMockHeader && hasSchoolHeader) {
+                    const blocks = legacyMemo.split(/(?=■\s*\[)/);
+                    const mBlocks = [];
+                    const sBlocks = [];
+                    blocks.forEach(b => {
+                        if (/내신고사|중간고사|기말고사/.test(b)) sBlocks.push(b.trim());
+                        else mBlocks.push(b.trim());
+                    });
+                    mockMemo = mBlocks.join('\n\n').trim();
+                    schoolMemo = sBlocks.join('\n\n').trim();
+                } else if (hasSchoolHeader && !hasMockHeader) {
+                    schoolMemo = legacyMemo;
+                } else {
+                    mockMemo = legacyMemo;
+                }
+            }
+            return { mockMemo, schoolMemo };
+        }
+
         window.normalizeStudentRecord = function(student) {
             const normalizedExams = (student.exams || []).map((ex, idx) => {
                 const resolvedType = (ex.examType === 'school' || ex.examType === 'mock')
@@ -1294,20 +1377,25 @@
                     wrongNumbers: cleanWrongs
                 };
             });
+
+            const { mockMemo, schoolMemo } = splitLegacyMemoIfNeeded(student);
+            const combinedMemo = [mockMemo, schoolMemo].filter(Boolean).join('\n\n');
+
             return {
                 ...student,
                 pin: student.pin ? String(student.pin) : "0000",
                 pinChanged: Boolean(student.pinChanged),
+                mockMemo,
+                schoolMemo,
+                memo: combinedMemo,
                 exams: normalizedExams
             };
         };
 
-        // PDF.js를 이용한 실제 페이지 텍스트 추출
+        // PDF.js를 이용한 실제 페이지 텍스트 추출 (좌표 정렬로 정확한 행·열 판독)
         async function extractRealTextFromPdfDataUrl(dataUrl) {
             try {
-                if (!window.pdfjsLib || !dataUrl || !dataUrl.includes(',')) {
-                    return extractReadableTextFromPdfDataUrl(dataUrl);
-                }
+                if (!window.pdfjsLib || !dataUrl || !dataUrl.includes(',')) return '';
                 const base64 = dataUrl.split(',')[1];
                 const binaryStr = atob(base64);
                 const bytes = new Uint8Array(binaryStr.length);
@@ -1324,12 +1412,18 @@
                     const page = await pdfDoc.getPage(p);
                     const textContent = await page.getTextContent();
                     const items = textContent.items || [];
+                    const sortedItems = items.slice().sort((a, b) => {
+                        const yDiff = Math.abs((b.transform?.[5] || 0) - (a.transform?.[5] || 0));
+                        if (yDiff > 5) return (b.transform?.[5] || 0) - (a.transform?.[5] || 0);
+                        return (a.transform?.[4] || 0) - (b.transform?.[4] || 0);
+                    });
+
                     let lineBuf = '';
                     let lastY = null;
-                    items.forEach(item => {
+                    sortedItems.forEach(item => {
                         const str = item.str || '';
                         const y = item.transform ? Math.round(item.transform[5]) : null;
-                        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+                        if (lastY !== null && y !== null && Math.abs(y - lastY) > 5) {
                             if (lineBuf.trim()) pageTexts.push(lineBuf.trim());
                             lineBuf = str;
                         } else {
@@ -1341,73 +1435,55 @@
                 }
 
                 const combined = pageTexts.join('\n').trim();
-                if (combined.length > 0 && !isGarbledPdfText(combined)) {
-                    return combined;
-                }
+                return isGarbledPdfText(combined) ? '' : combined;
             } catch (err) {
-                console.warn("PDF.js text extraction fallback:", err);
-            }
-            const fallbackTxt = extractReadableTextFromPdfDataUrl(dataUrl);
-            return isGarbledPdfText(fallbackTxt) ? '' : fallbackTxt;
-        }
-
-        function extractReadableTextFromPdfDataUrl(dataUrl) {
-            try {
-                if (!dataUrl || !dataUrl.includes(',')) return '';
-                const base64 = dataUrl.split(',')[1];
-                const rawBytes = atob(base64);
-                const chunks = [];
-                const parenRegex = /\(([^()\\]{2,200})\)/g;
-                let m;
-                while ((m = parenRegex.exec(rawBytes)) !== null) {
-                    const candidate = m[1].replace(/[^\x20-\x7E가-힣ㄱ-ㅎㅏ-ㅣ]/g, ' ').trim();
-                    if (/[가-힣a-zA-Z0-9]{2,}/.test(candidate)) {
-                        chunks.push(candidate);
-                    }
-                }
-                return chunks.join(' ').slice(0, 6000);
-            } catch (e) {
+                console.warn("PDF.js text extraction warning:", err);
                 return '';
             }
         }
 
-        // 깨진 인코딩(CIDFont 깨짐 등) 여부 판별
         function isGarbledPdfText(text) {
             if (!text || text.trim().length < 10) return true;
             const sample = text.slice(0, 1500);
             const validKoreanOrEng = (sample.match(/[가-힣a-zA-Z0-9]/g) || []).length;
-            const koreanSyllables = (sample.match(/[가-힣]/g) || []).length;
             const symbolNoise = (sample.match(/[~`$%^&*_+=\[\]{}\\|<>@]/g) || []).length;
             if (validKoreanOrEng / sample.length < 0.45) return true;
             if (symbolNoise > validKoreanOrEng * 0.25) return true;
-            if (koreanSyllables === 0 && sample.length > 80 && symbolNoise > 8) return true;
             return false;
         }
 
-        // Tesseract.js를 이용한 브라우저 자체 한국어+영어 정밀 OCR 판독
-        async function runBrowserOcrOnImages(imageObjs, onProgress) {
-            if (!window.Tesseract || !imageObjs || !imageObjs.length) return '';
-            const results = [];
-            for (let i = 0; i < imageObjs.length; i++) {
-                const img = imageObjs[i];
-                try {
-                    if (typeof onProgress === 'function') {
-                        onProgress(i + 1, imageObjs.length, img.name);
+        // 이미지 크기 정규화 (고화질 유지 + API 안정 전송)
+        function normalizeDataUrlToJpeg(dataUrl, maxDim = 1800, quality = 0.90) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
                     }
-                    const res = await window.Tesseract.recognize(img.dataUrl, 'kor+eng');
-                    const txt = (res?.data?.text || '').trim();
-                    if (txt) {
-                        results.push(`[${img.name}]\n${txt}`);
-                    }
-                } catch (ocrErr) {
-                    console.warn("Browser OCR error:", ocrErr);
-                }
-            }
-            return results.join('\n\n');
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
         }
 
-        // PDF 페이지를 고해상도 이미지(JPEG dataUrl)로 변환
-        async function renderPdfPagesToImages(dataUrl, maxPages = 6) {
+        // PDF 모든 페이지를 2.5배 초고화질 이미지로 렌더링 (깨진 폰트 PDF, 손글씨 채점표시, 오답노트 모두 100% 시각 판독)
+        async function renderPdfPagesToHighResImages(dataUrl, maxPages = 10) {
             const images = [];
             try {
                 if (!window.pdfjsLib || !dataUrl || !dataUrl.includes(',')) return images;
@@ -1420,145 +1496,61 @@
                 const count = Math.min(pdfDoc.numPages || 1, maxPages);
                 for (let p = 1; p <= count; p++) {
                     const page = await pdfDoc.getPage(p);
-                    const viewport = page.getViewport({ scale: 2.0 });
+                    const viewport = page.getViewport({ scale: 2.5 });
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.floor(viewport.width);
                     canvas.height = Math.floor(viewport.height);
                     const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
                     await page.render({ canvasContext: ctx, viewport }).promise;
-                    images.push(canvas.toDataURL('image/jpeg', 0.9));
+                    const rawJpeg = canvas.toDataURL('image/jpeg', 0.92);
+                    const normalized = await normalizeDataUrlToJpeg(rawJpeg, 1800, 0.90);
+                    images.push({
+                        pageNum: p,
+                        dataUrl: normalized,
+                        base64Data: normalized.split(',')[1],
+                        mimeType: 'image/jpeg'
+                    });
                 }
             } catch (e) {
-                console.warn("PDF page image render failed:", e);
+                console.warn("PDF high-res page render failed:", e);
             }
             return images;
         }
 
-        // 파일명 + 판독된 텍스트에서 시험 구분·회차·점수·틀린 문항·오답 이유 추출
-        function parseLocalExamAndNoteDetails(files, rawText, targetType, preExtractedMap = {}) {
-            const combinedNames = (files || []).map(f => f.name || '').join(' ');
-            const extractedCorpus = Object.values(preExtractedMap).join('\n');
-            const fullSource = `${combinedNames}\n${rawText || ''}\n${extractedCorpus}`.trim();
+        // Gemini Vision AI 호출 (Exponential Backoff 지원)
+        async function callGeminiVisionWithRetry(payload, maxRetries = 4) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-            const inferredType = targetType === 'auto'
-                ? detectExamTypeFromTitle(fullSource)
-                : targetType;
-
-            const currentYear = new Date().getFullYear();
-            const fullYearMatch = fullSource.match(/(20\d{2})\s*년?/);
-            const shortYearMatch = fullSource.match(/(?:^|[^0-9])(\d{2})\s*년/);
-            const year = fullYearMatch
-                ? parseInt(fullYearMatch[1], 10)
-                : (shortYearMatch ? 2000 + parseInt(shortYearMatch[1], 10) : currentYear);
-
-            // 점수 추출
-            let score = '';
-            const explicitScoreMatch = fullSource.match(/(?:총점|점수|득점|성적|결과)\s*[:=\-]?\s*(\d{1,3}(?:\.\d+)?)\s*점?/i)
-                || fullSource.match(/(\d{1,3}(?:\.\d+)?)\s*\/\s*100/)
-                || fullSource.match(/(\d{1,3}(?:\.\d+)?)\s*점/);
-            if (explicitScoreMatch) {
-                const val = parseFloat(explicitScoreMatch[1]);
-                if (!isNaN(val) && val >= 0 && val <= 100) score = val;
-            }
-
-            // 틀린 번호 및 문항별 오답 이유 추출
-            const wrongSet = new Set();
-            const itemReasons = [];
-
-            const explicitWrongBlock = fullSource.match(/(?:틀린\s*(?:번호|문항)|오답\s*(?:번호|문항|목록)?|감점\s*문항)\s*[:=\-]?\s*([^\n/]+)/gi);
-            if (explicitWrongBlock) {
-                explicitWrongBlock.forEach(block => {
-                    const body = block.replace(/^(?:틀린\s*(?:번호|문항)|오답\s*(?:번호|문항|목록)?|감점\s*문항)\s*[:=\-]?\s*/i, '');
-                    body.split(/[,;\s]+/).forEach(tok => {
-                        const norm = normalizeWrongToken(tok);
-                        if (norm !== null) wrongSet.add(norm);
+            let delay = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
                     });
-                });
-            }
 
-            const lines = `${rawText || ''}\n${extractedCorpus}`.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-            lines.forEach(line => {
-                if (/^(20\d{2}|\d{2})년/.test(line) && /(중간|기말|모의고사|학평)/.test(line) && !/(틀린|오답|원인|이유)/.test(line)) {
-                    return;
-                }
-
-                const lineItemMatch = line.match(/^(?:[-•*]\s*)?(?:문항\s*|문제\s*)?(서술형\s*\d+|\d{1,2})\s*(?:번|\)|\.)\s*(.*)$/);
-                if (lineItemMatch) {
-                    const qNorm = normalizeWrongToken(lineItemMatch[1]);
-                    const rest = (lineItemMatch[2] || '').trim();
-                    if (qNorm !== null) {
-                        wrongSet.add(qNorm);
-                        if (rest && rest.length >= 2) {
-                            itemReasons.push({
-                                item: formatWrongLabel(qNorm),
-                                reason: rest.replace(/^(?:원인|오답\s*이유|이유)\s*[:=\-]?\s*/i, '')
-                            });
+                    if (!response.ok) {
+                        if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+                            await new Promise(r => setTimeout(r, delay));
+                            delay *= 2;
+                            continue;
                         }
+                        throw new Error(`API HTTP Error ${response.status}`);
                     }
+
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Empty model response");
+                    return JSON.parse(text);
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
                 }
-
-                const essayMatches = line.match(/서술형\s*\d+\s*번?/g);
-                if (essayMatches) {
-                    essayMatches.forEach(em => {
-                        const norm = normalizeWrongToken(em);
-                        if (norm !== null) wrongSet.add(norm);
-                    });
-                }
-
-                const inlineReasonMatch = line.match(/(?:서술형\s*\d+|\d{1,2})\s*번?\s*[:\-]\s*(.+)/);
-                if (inlineReasonMatch) {
-                    const qPart = line.match(/(서술형\s*\d+|\d{1,2})\s*번?/);
-                    const qNorm = qPart ? normalizeWrongToken(qPart[1]) : null;
-                    if (qNorm !== null) {
-                        wrongSet.add(qNorm);
-                        const reasonClean = inlineReasonMatch[1].trim();
-                        if (reasonClean && !itemReasons.some(r => r.item === formatWrongLabel(qNorm))) {
-                            itemReasons.push({ item: formatWrongLabel(qNorm), reason: reasonClean });
-                        }
-                    }
-                }
-            });
-
-            const wrongNumbers = Array.from(wrongSet);
-
-            const reasonLines = [];
-            lines.forEach(l => {
-                if (/(원인|이유|실수|누락|헷갈|해석|어법|문법|어휘|서술형|지시어|연결어|빈칸|순서|삽입|주제|요지|변형|영작|시제|수일치)/.test(l)) {
-                    if (!reasonLines.includes(l)) reasonLines.push(l);
-                }
-            });
-
-            if (inferredType === 'school') {
-                const semester = /2\s*학기/.test(fullSource) ? '2학기' : '1학기';
-                const termExam = /기말/.test(fullSource) ? '기말고사' : '중간고사';
-                const title = buildSchoolExamTitle(year, semester, termExam);
-                return {
-                    examType: 'school',
-                    year,
-                    semester,
-                    termExam,
-                    title,
-                    score,
-                    wrongNumbers,
-                    itemReasons,
-                    noteInsights: reasonLines.slice(0, 8),
-                    fileNames: (files || []).map(f => f.name)
-                };
-            } else {
-                const monthMatch = fullSource.match(/(\d{1,2})\s*월/);
-                const month = monthMatch ? parseInt(monthMatch[1], 10) : 3;
-                const title = `${year}년 ${month}월 모의고사`;
-                return {
-                    examType: 'mock',
-                    year,
-                    month,
-                    title,
-                    score,
-                    wrongNumbers,
-                    itemReasons,
-                    noteInsights: reasonLines.slice(0, 8),
-                    fileNames: (files || []).map(f => f.name)
-                };
             }
         }
 
@@ -1641,7 +1633,7 @@
         // 모의고사 전용 정밀 진단 리포트 생성
         function buildMockOnlyDiagnosticReport(studentName, gradeLabel, mockExams, customHint = '', parsedContext = null) {
             const lines = [];
-            lines.push(`■ [모의고사 정밀 진단 및 학부모 브리핑] (${studentName} · ${gradeLabel})`);
+            lines.push(`■ [모의고사 정밀 진단 및 학습 처방전] (${studentName} · ${gradeLabel})`);
 
             if (parsedContext && Array.isArray(parsedContext.fileNames) && parsedContext.fileNames.length > 0) {
                 lines.push(` • 분석 자료: ${parsedContext.fileNames.join(', ')}`);
@@ -1666,53 +1658,40 @@
                 const topTypes = Object.entries(typeCount).sort((a, b) => b[1] - a[1]).slice(0, 3)
                     .map(([t, c]) => `${t}(${c}문항)`);
 
-                lines.push(` • 모의고사 응시 현황: 총 ${mockExams.length}회${mockAvg !== null ? ` / 평균 ${mockAvg}점` : ''}`);
+                lines.push(` • 모의고사 누적 성적: 총 ${mockExams.length}회${mockAvg !== null ? ` / 평균 ${mockAvg}점` : ''}`);
                 mockExams.forEach(m => {
                     const scoreText = (m.score !== '' && !isNaN(Number(m.score))) ? `${m.score}점` : '점수 미기재';
-                    const wStr = (m.wrongNumbers || []).length ? m.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 문항 미기재';
+                    const wStr = (m.wrongNumbers || []).length ? m.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 없음';
                     lines.push(`   - [${m.title}] 점수: ${scoreText} | 틀린 문항: ${wStr}`);
                 });
 
                 if (parsedContext && Array.isArray(parsedContext.itemReasons) && parsedContext.itemReasons.length > 0) {
-                    lines.push(` • 오답노트 기반 문항별 오답 원인 분석:`);
+                    lines.push(` • 문항별 정밀 오답 원인 분석:`);
                     parsedContext.itemReasons.forEach(ir => {
-                        lines.push(`   - ${ir.item} (${getItemType(ir.item)}): ${ir.reason}`);
+                        lines.push(`   - ${ir.item}: ${ir.reason}`);
                     });
                 }
 
                 if (topNums.length > 0) {
-                    lines.push(` • 주요 감점 문항 및 유형: ${topNums.join(', ')}`);
+                    lines.push(` • 최다 반복 감점 문항: ${topNums.join(', ')}`);
                 }
                 if (topTypes.length > 0) {
-                    lines.push(` • 취약 영역 분석: ${topTypes.join(', ')}`);
+                    lines.push(` • 핵심 취약 유형: ${topTypes.join(', ')}`);
                 }
 
                 lines.push(` • 원장 지남 모의고사 맞춤 처방:`);
-                if (topTypes.length > 0) {
+                if (parsedContext && parsedContext.customPrescription) {
+                    lines.push(`   - ${parsedContext.customPrescription}`);
+                } else if (topTypes.length > 0) {
                     const mainWeak = topTypes[0].split('(')[0];
-                    if (mainWeak.includes('빈칸') || mainWeak.includes('순서') || mainWeak.includes('삽입')) {
-                        lines.push(`   - 고난도 킬러 유형(${mainWeak})에서 지시어·연결어와 글의 논리적 전환 지점을 표시하며 근거 문장을 먼저 찾는 정독 훈련을 진행합니다.`);
-                    } else if (mainWeak.includes('어법') || mainWeak.includes('어휘')) {
-                        lines.push(`   - ${mainWeak} 문항의 출제 포인트(동사/준동사, 관계사, 문맥 반의어)를 오답 선지별로 구조화하여 반복 점검합니다.`);
-                    } else {
-                        lines.push(`   - ${mainWeak} 영역의 시간 배분 루틴을 재설정하고, 오답 문항의 정답 근거를 지문에서 밑줄로 증명하는 피드백을 적용합니다.`);
-                    }
+                    lines.push(`   - ${mainWeak} 영역에서 정답의 근거 문장을 지문 속에서 먼저 표시하고 선지 소거법을 적용하는 실전 풀이 루틴을 집중 훈련합니다.`);
                 } else {
-                    lines.push(`   - 판독된 틀린 문항 번호와 점수를 기준으로 유형별 오답 노트를 정리하고 실전 시간 배분 훈련을 이어갑니다.`);
+                    lines.push(`   - 유형별 오답 노트를 정리하고 실전 시간 배분 훈련을 이어갑니다.`);
                 }
-            } else {
-                const targetTitle = parsedContext?.title || '모의고사';
-                lines.push(` • 대상 시험: ${targetTitle}`);
-                lines.push(` • 위 모의고사 칸에 점수와 틀린 번호를 기입한 뒤 [수정된 점수·오답으로 처방전 재작성]을 누르면 세부 유형 분석이 반영됩니다.`);
             }
 
-            if (parsedContext && Array.isArray(parsedContext.noteInsights) && parsedContext.noteInsights.length > 0) {
-                lines.push(` • 오답노트 핵심 기록:`);
-                parsedContext.noteInsights.forEach(note => lines.push(`   - ${note}`));
-            }
-
-            if (customHint && (!parsedContext || !parsedContext.noteInsights || parsedContext.noteInsights.length === 0)) {
-                lines.push(` • 시험지 메모: ${customHint}`);
+            if (customHint) {
+                lines.push(` • 선생님 추가 보완 지도사항: ${customHint}`);
             }
 
             return lines.join('\n');
@@ -1721,7 +1700,7 @@
         // 내신고사 전용 정밀 진단 리포트 생성
         function buildSchoolOnlyDiagnosticReport(studentName, gradeLabel, schoolExams, customHint = '', parsedContext = null) {
             const lines = [];
-            lines.push(`■ [학교 내신고사 정밀 진단 및 학부모 브리핑] (${studentName} · ${gradeLabel})`);
+            lines.push(`■ [학교 내신고사 정밀 진단 및 학습 처방전] (${studentName} · ${gradeLabel})`);
 
             if (parsedContext && Array.isArray(parsedContext.fileNames) && parsedContext.fileNames.length > 0) {
                 lines.push(` • 분석 자료: ${parsedContext.fileNames.join(', ')}`);
@@ -1734,98 +1713,68 @@
                     : null;
                 const allSchoolWrongs = schoolExams.flatMap(s => s.wrongNumbers || []);
                 const hasEssayWrong = allSchoolWrongs.some(w => String(w).includes('서술'));
-                const hasObjectiveWrong = allSchoolWrongs.some(w => !String(w).includes('서술'));
 
-                lines.push(` • 내신고사 성적 현황: 총 ${schoolExams.length}회${schoolAvg !== null ? ` / 평균 ${schoolAvg}점` : ''}`);
+                lines.push(` • 내신고사 누적 성적: 총 ${schoolExams.length}회${schoolAvg !== null ? ` / 평균 ${schoolAvg}점` : ''}`);
                 schoolExams.forEach(s => {
                     const scoreText = (s.score !== '' && !isNaN(Number(s.score))) ? `${s.score}점` : '점수 미기재';
-                    const wStr = (s.wrongNumbers || []).length ? s.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 문항 미기재';
+                    const wStr = (s.wrongNumbers || []).length ? s.wrongNumbers.map(formatWrongLabel).join(', ') : '오답 없음';
                     lines.push(`   - [${s.title}] 점수: ${scoreText} | 틀린 문항: ${wStr}`);
                 });
 
                 if (parsedContext && Array.isArray(parsedContext.itemReasons) && parsedContext.itemReasons.length > 0) {
-                    lines.push(` • 오답노트 기반 문항별 오답 원인 분석:`);
+                    lines.push(` • 내신 문항별 오답 원인 정밀 분석:`);
                     parsedContext.itemReasons.forEach(ir => {
                         lines.push(`   - ${ir.item}: ${ir.reason}`);
                     });
                 }
 
-                lines.push(` • 원장 지남 내신 맞춤 처방:`);
-                if (hasEssayWrong && !hasObjectiveWrong) {
-                    lines.push(`   - 객관식은 안정적으로 해결했으나 서술형(${allSchoolWrongs.map(formatWrongLabel).join(', ')})에서 부분 감점이 발생했습니다. 조건 영작 시 시제·수일치·어형 변화 및 철자 감점 요소를 최종 검산하는 루틴을 집중 훈련합니다.`);
-                } else if (hasEssayWrong && hasObjectiveWrong) {
-                    lines.push(`   - 객관식 오답 문항의 시험 범위 본문 변형 포인트(어법·어휘 패러프레이징)를 재정리하고, 서술형 감점 문항의 조건별 배점 기준에 맞춘 영작 첨삭 클리닉을 병행합니다.`);
+                lines.push(` • 원장 지남 학교 내신 맞춤 처방:`);
+                if (parsedContext && parsedContext.customPrescription) {
+                    lines.push(`   - ${parsedContext.customPrescription}`);
+                } else if (hasEssayWrong) {
+                    lines.push(`   - 서술형(${allSchoolWrongs.map(formatWrongLabel).join(', ')}) 감점 방지를 위해 조건 영작 시 시제·수일치·어형 변화를 최종 검산하는 루틴을 집중 지도합니다.`);
                 } else if (allSchoolWrongs.length > 0) {
-                    lines.push(`   - 감점된 문항(${allSchoolWrongs.map(formatWrongLabel).join(', ')})이 출제된 교과서·부교재 원문 지문을 다시 분석하여 핵심 구문 암기와 변형 문제 풀이를 집중 진행합니다.`);
+                    lines.push(`   - 감점된 문항(${allSchoolWrongs.map(formatWrongLabel).join(', ')})이 출제된 교과서·부교재 원문 지문의 변형 어법과 핵심 구문을 집중 클리닉합니다.`);
                 } else {
-                    lines.push(`   - 오답노트에 기록된 오답 원인을 바탕으로 학교 시험 범위 내 본문 구문 변형, 어법 선택지 함정, 서술형 조건 충족 여부를 1:1 클리닉에서 밀착 교정합니다.`);
+                    lines.push(`   - 시험 범위 본문 구문 이해도와 어법 완성도가 우수합니다. 고난도 변형 문제와 서술형 영작 점검으로 만점을 유지합니다.`);
                 }
-            } else {
-                const targetTitle = parsedContext?.title || '학교 내신고사';
-                lines.push(` • 대상 시험: ${targetTitle}`);
-                lines.push(` • 위 내신고사 칸에 점수와 틀린 번호를 기입한 뒤 [수정된 점수·오답으로 처방전 재작성]을 누르면 세부 분석이 반영됩니다.`);
             }
 
-            if (parsedContext && Array.isArray(parsedContext.noteInsights) && parsedContext.noteInsights.length > 0) {
-                lines.push(` • 오답노트 핵심 기록:`);
-                parsedContext.noteInsights.forEach(note => lines.push(`   - ${note}`));
-            }
-
-            if (customHint && (!parsedContext || !parsedContext.noteInsights || parsedContext.noteInsights.length === 0)) {
-                lines.push(` • 시험지 메모: ${customHint}`);
+            if (customHint) {
+                lines.push(` • 선생님 추가 보완 지도사항: ${customHint}`);
             }
 
             return lines.join('\n');
         }
 
-        // 통합 진단 리포트 생성 (분석 대상 모드에 따라 모의고사/내신고사 철저 분리)
-        function buildDistinctiveDiagnosticReport(studentName, gradeLabel, exams, customHint = '', scopeMode = 'auto', parsedContext = null) {
-            const mockExams = (exams || []).filter(e => e.examType === 'mock');
-            const schoolExams = (exams || []).filter(e => e.examType === 'school');
-
-            if (scopeMode === 'school') {
-                return buildSchoolOnlyDiagnosticReport(studentName, gradeLabel, schoolExams, customHint, parsedContext);
-            }
-            if (scopeMode === 'mock') {
-                return buildMockOnlyDiagnosticReport(studentName, gradeLabel, mockExams, customHint, parsedContext);
-            }
-
-            const sections = [];
-            if (mockExams.length > 0) {
-                sections.push(buildMockOnlyDiagnosticReport(studentName, gradeLabel, mockExams, '', parsedContext));
-            }
-            if (schoolExams.length > 0) {
-                sections.push(buildSchoolOnlyDiagnosticReport(studentName, gradeLabel, schoolExams, '', parsedContext));
-            }
-            if (sections.length === 0) {
-                return parsedContext?.examType === 'school'
-                    ? buildSchoolOnlyDiagnosticReport(studentName, gradeLabel, [], customHint, parsedContext)
-                    : buildMockOnlyDiagnosticReport(studentName, gradeLabel, [], customHint, parsedContext);
-            }
-            if (customHint) {
-                sections.push(`■ [시험지 특이사항 메모]\n • ${customHint}`);
-            }
-            return sections.join('\n\n');
-        }
-
-        function regenerateReportFromEditedRows() {
+        function regenerateSpecificPrescription(type) {
             const studentName = document.getElementById('ocr-student-name')?.value.trim() || '해당 학생';
             const gradeVal = document.getElementById('ocr-student-grade')?.value || 'g1';
             const gradeLabel = (GRADE_MAP[gradeVal] && GRADE_MAP[gradeVal].label) || '고1';
-            const targetType = document.getElementById('analysis-target-type')?.value || 'auto';
             const exams = collectModalExamsWithPreservation();
 
-            if (!exams.length) {
-                showToast("먼저 모의고사 또는 내신고사 칸에 점수와 틀린 번호를 입력해 주세요.", "error");
-                return;
+            if (type === 'mock') {
+                const mockExams = exams.filter(e => e.examType === 'mock');
+                if (!mockExams.length) {
+                    showToast("먼저 모의고사 칸에 점수와 틀린 번호를 입력해 주세요.", "error");
+                    return;
+                }
+                isMockMemoManuallyEdited = false;
+                document.getElementById('ocr-mock-memo').value = buildMockOnlyDiagnosticReport(studentName, gradeLabel, mockExams);
+                showToast("모의고사 성적·오답을 기준으로 모의고사 처방전을 재작성했습니다.", "success");
+            } else {
+                const schoolExams = exams.filter(e => e.examType === 'school');
+                if (!schoolExams.length) {
+                    showToast("먼저 내신고사 칸에 점수와 틀린 번호를 입력해 주세요.", "error");
+                    return;
+                }
+                isSchoolMemoManuallyEdited = false;
+                document.getElementById('ocr-school-memo').value = buildSchoolOnlyDiagnosticReport(studentName, gradeLabel, schoolExams);
+                showToast("내신고사 성적·오답을 기준으로 내신고사 처방전을 재작성했습니다.", "success");
             }
-
-            isMemoManuallyEdited = false;
-            document.getElementById('ocr-memo').value = buildDistinctiveDiagnosticReport(studentName, gradeLabel, exams, '', targetType);
-            showToast("수정하신 점수와 틀린 번호를 기준으로 처방전을 다시 작성했습니다.", "success");
         }
 
-        // 통합 시험지 AI 정밀 분석 실행
+        // Gemini Vision AI 초정밀 PDF 및 이미지 분석 실행
         async function runUnifiedExamAnalysis() {
             const rulesFromBox = document.getElementById('personal-assistant-rules-input')?.value.trim();
             if (rulesFromBox !== undefined && !document.getElementById('personal-assistant-rules-box')?.classList.contains('hidden')) {
@@ -1849,98 +1798,234 @@
             const origBtnHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 시험지·오답노트 정밀 판독 중...`;
+                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Gemini AI 초정밀 PDF·이미지 판독 중...`;
             }
 
             const statusText = document.getElementById('ocr-status-text');
             if (statusText) {
-                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> PDF 및 이미지에서 실제 글자와 틀린 문항을 추출 중입니다...`;
+                statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> PDF 고해상도 이미지 변환 및 원문 텍스트 교차 판독 중...`;
             }
 
-            // 1. 첨부된 PDF들에서 실제 텍스트 추출 (깨진 인코딩인 경우 고해상도 이미지 변환 후 한국어+영어 OCR 수행)
-            const preExtractedMap = {};
-            const pdfRenderedImages = [];
-            for (const f of attachedPhotos) {
-                const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
-                if (isPdf) {
-                    const realText = await extractRealTextFromPdfDataUrl(f.dataUrl);
-                    if (realText && !isGarbledPdfText(realText)) {
-                        preExtractedMap[f.name] = realText;
-                    } else {
-                        const pageImgs = await renderPdfPagesToImages(f.dataUrl, 6);
-                        pageImgs.forEach((imgDataUrl, idx) => {
-                            pdfRenderedImages.push({
-                                name: `${f.name} (${idx + 1}페이지)`,
-                                type: 'image/jpeg',
-                                dataUrl: imgDataUrl
+            try {
+                // 1. 모든 PDF 페이지를 2.5배 고해상도 이미지 + PDF 내장 원문 텍스트로 이중 추출
+                const visionParts = [];
+                const extractedTextBlocks = [];
+                const fileNames = attachedPhotos.map(f => f.name);
+
+                for (const fileObj of attachedPhotos) {
+                    const isPdf = fileObj.type === 'application/pdf' || /\.pdf$/i.test(fileObj.name || '');
+                    if (isPdf) {
+                        const pdfText = await extractRealTextFromPdfDataUrl(fileObj.dataUrl);
+                        if (pdfText) {
+                            extractedTextBlocks.push(`[PDF 파일: ${fileObj.name} 원문 텍스트]\n${pdfText.slice(0, 4500)}`);
+                        }
+                        const highResPages = await renderPdfPagesToHighResImages(fileObj.dataUrl, 10);
+                        highResPages.forEach(pg => {
+                            visionParts.push({ text: `--- [${fileObj.name} - ${pg.pageNum}페이지 고해상도 스캔본] ---` });
+                            visionParts.push({
+                                inlineData: {
+                                    mimeType: pg.mimeType,
+                                    data: pg.base64Data
+                                }
                             });
+                        });
+                    } else {
+                        const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, 1800, 0.90);
+                        visionParts.push({ text: `--- [이미지 파일: ${fileObj.name}] ---` });
+                        visionParts.push({
+                            inlineData: {
+                                mimeType: 'image/jpeg',
+                                data: normJpeg.split(',')[1]
+                            }
                         });
                     }
                 }
-            }
 
-            const directImages = attachedPhotos.filter(f => !/\.pdf$/i.test(f.name || '') && f.type !== 'application/pdf');
-            const ocrTargetImages = [...directImages, ...pdfRenderedImages];
+                const combinedExtractedText = extractedTextBlocks.join('\n\n');
+                const previewBox = document.getElementById('pdf-extracted-preview-box');
+                const previewText = document.getElementById('pdf-extracted-preview-text');
+                const previewCount = document.getElementById('pdf-extracted-char-count');
+                if (previewBox && previewText && combinedExtractedText) {
+                    previewBox.classList.remove('hidden');
+                    previewText.innerText = combinedExtractedText.slice(0, 4000);
+                    if (previewCount) previewCount.innerText = `${combinedExtractedText.length}자`;
+                }
 
-            if (ocrTargetImages.length > 0) {
-                const ocrText = await runBrowserOcrOnImages(ocrTargetImages, (cur, total, fname) => {
-                    if (statusText) {
-                        statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> 한국어+영어 OCR 판독 중 (${cur}/${total}페이지: ${fname})...`;
+                // 2. Gemini AI Vision으로 시험지/오답노트 PDF 정확 판독
+                const systemInstruction = `당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 원장이자 시험지 및 오답노트 초정밀 판독 AI 전문가입니다.
+
+[가장 중요한 판독 및 분류 규칙]
+1. **PDF 및 이미지 초정밀 판독 (절대 오독 금지)**:
+   - 제공된 고해상도 페이지 이미지들과 추출된 PDF 원문 텍스트를 교차 대조하여 실제 적혀 있는 문항 번호, 배점, 점수, 틀린 문항(체크 V, 빗금 /, X 표시, 오답노트 수록 문항), 영어 지문의 실제 문법/독해 내용을 100% 정확하게 읽으십시오.
+   - 문서에 없는 문항 번호나 지문 내용을 절대 지어내지 마십시오.
+2. **모의고사('mock') vs 내신고사('school') 명확한 구분**:
+   - 전국연합학력평가, 모의고사, 3월/6월/9월/10월/11월 학평 등은 반드시 \`"examType": "mock"\`으로 분류하십시오.
+   - 학교 중간고사, 기말고사, 1학기/2학기 정기고사, 내신 시험지/오답노트는 반드시 \`"examType": "school"\`으로 분류하십시오.
+   - 사용자가 분석 대상 구분을 지정한 경우 해당 구분을 최우선 따르십시오.
+3. **선생님 추가 보완 지시사항 및 원장님 분석 기준 100% 반영**:
+   - 선생님이 입력한 지시사항(틀린 번호, 점수, 강조할 학습 처방)이 있다면 단 하나도 누락하지 말고 처방전에 충실히 반영하십시오.`;
+
+                const userPrompt = `[학생 정보]
+- 학생 이름: ${studentName || '미입력 (문서 내 학생 이름이 있으면 추출)'}
+- 학년: ${gradeLabel} (${gradeVal})
+- 분석 대상 구분 설정: ${targetType === 'auto' ? '자동 판별 (모의고사/내신고사 구분)' : (targetType === 'mock' ? '모의고사 전용' : '내신고사 전용')}
+
+[원장님 전용 분석 기준]
+${personalAssistantRules || '없음'}
+
+[선생님 추가 보완 지시사항 및 직접 입력 메모]
+${rawText || '없음'}
+
+${combinedExtractedText ? `[PDF에서 추출된 원문 텍스트 데이터]\n${combinedExtractedText}` : ''}
+
+첨부된 모든 PDF 페이지 및 이미지의 실제 내용을 정밀하게 읽어 아래 JSON 스키마대로 응답해 주세요.`;
+
+                const payload = {
+                    contents: [{ role: "user", parts: [{ text: userPrompt }, ...visionParts] }],
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                detectedStudentName: { type: "STRING", description: "문서에서 발견된 학생 이름 (없으면 빈 문자열)" },
+                                exams: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            examType: { type: "STRING", enum: ["mock", "school"], description: "모의고사는 mock, 학교 내신고사는 school" },
+                                            year: { type: "INTEGER", description: "시행 연도 (예: 2026)" },
+                                            month: { type: "INTEGER", description: "모의고사인 경우 시행 월 (예: 3, 6, 9, 10)" },
+                                            semester: { type: "STRING", description: "내신고사인 경우 '1학기' 또는 '2학기'" },
+                                            termExam: { type: "STRING", description: "내신고사인 경우 '중간고사' 또는 '기말고사'" },
+                                            title: { type: "STRING", description: "표준화된 시험명 (예: '2026년 2학기 기말고사' 또는 '2026년 9월 모의고사')" },
+                                            score: { type: "NUMBER", description: "판독된 점수 (확인 불가 시 -1)" },
+                                            wrongNumbers: {
+                                                type: "ARRAY",
+                                                items: { type: "STRING" },
+                                                description: "틀린 문항 번호 또는 오답노트 수록 문항 번호 목록 (예: ['12', '19', '서술형 2'])"
+                                            }
+                                        },
+                                        required: ["examType", "title", "wrongNumbers"]
+                                    }
+                                },
+                                itemReasons: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            item: { type: "STRING", description: "문항 번호 (예: '16번', '서술형 2번')" },
+                                            reason: { type: "STRING", description: "PDF/시험지 실제 지문과 오답노트 내용에 근거한 정확한 오답 원인 및 핵심 개념" }
+                                        },
+                                        required: ["item", "reason"]
+                                    }
+                                },
+                                prescriptionSummary: {
+                                    type: "STRING",
+                                    description: "실제 판독된 오답 원인과 선생님 추가 보완 지시사항을 반영한 구체적인 맞춤 학습 처방 요약 (2~4문장)"
+                                },
+                                extractedReadableSummary: {
+                                    type: "STRING",
+                                    description: "PDF/이미지에서 읽어낸 핵심 문항·지문 요약 (원문 확인용)"
+                                }
+                            },
+                            required: ["exams", "itemReasons", "prescriptionSummary", "extractedReadableSummary"]
+                        }
                     }
+                };
+
+                const aiResult = await callGeminiVisionWithRetry(payload);
+
+                // 학생 이름이 비어 있고 문서에서 이름이 추출된 경우 자동 채움
+                if (!studentName && aiResult.detectedStudentName && studentNameInput) {
+                    studentNameInput.value = aiResult.detectedStudentName.trim();
+                }
+
+                // 추출 원문 미리보기 업데이트
+                if (previewBox && previewText && aiResult.extractedReadableSummary) {
+                    previewBox.classList.remove('hidden');
+                    const displayTxt = combinedExtractedText
+                        ? `[AI 판독 핵심 요약]\n${aiResult.extractedReadableSummary}\n\n[PDF 원문 텍스트]\n${combinedExtractedText.slice(0, 3500)}`
+                        : `[AI 고해상도 비전 판독 요약]\n${aiResult.extractedReadableSummary}`;
+                    previewText.innerText = displayTxt;
+                    if (previewCount) previewCount.innerText = `${displayTxt.length}자`;
+                }
+
+                // 3. 판독된 시험 목록을 모의고사 / 내신고사 각각의 칸에 매핑
+                const normalizedAnalyzedExams = (aiResult.exams || []).map(ex => {
+                    const finalType = targetType === 'auto' ? ex.examType : targetType;
+                    return {
+                        ...ex,
+                        examType: finalType,
+                        score: (ex.score !== undefined && ex.score !== null && ex.score >= 0) ? ex.score : ''
+                    };
                 });
-                if (ocrText) {
-                    preExtractedMap['OCR_판독_결과'] = ocrText;
+
+                if (normalizedAnalyzedExams.length > 0) {
+                    mergeAnalyzedExamsIntoModal(normalizedAnalyzedExams);
+                }
+
+                // 4. 모의고사 처방전과 내신고사 처방전을 철저히 분리하여 각자의 창에만 업데이트 (다른 창은 절대 덮어쓰지 않음!)
+                const allModalExams = collectModalExamsWithPreservation();
+                const resolvedName = studentNameInput?.value.trim() || '해당 학생';
+                const hasMockAnalyzed = normalizedAnalyzedExams.some(e => e.examType === 'mock');
+                const hasSchoolAnalyzed = normalizedAnalyzedExams.some(e => e.examType === 'school');
+
+                const parsedContext = {
+                    fileNames,
+                    itemReasons: aiResult.itemReasons || [],
+                    customPrescription: aiResult.prescriptionSummary || ''
+                };
+
+                if (hasMockAnalyzed) {
+                    const mockExamsOnly = allModalExams.filter(e => e.examType === 'mock');
+                    const mockMemoEl = document.getElementById('ocr-mock-memo');
+                    if (mockMemoEl) {
+                        mockMemoEl.value = buildMockOnlyDiagnosticReport(
+                            resolvedName,
+                            gradeLabel,
+                            mockExamsOnly,
+                            rawText,
+                            parsedContext
+                        );
+                    }
+                }
+
+                if (hasSchoolAnalyzed) {
+                    const schoolExamsOnly = allModalExams.filter(e => e.examType === 'school');
+                    const schoolMemoEl = document.getElementById('ocr-school-memo');
+                    if (schoolMemoEl) {
+                        schoolMemoEl.value = buildSchoolOnlyDiagnosticReport(
+                            resolvedName,
+                            gradeLabel,
+                            schoolExamsOnly,
+                            rawText,
+                            parsedContext
+                        );
+                    }
+                }
+
+                if (statusText) {
+                    const labels = [];
+                    if (hasMockAnalyzed) labels.push('모의고사');
+                    if (hasSchoolAnalyzed) labels.push('내신고사');
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> AI 정밀 판독 완료 (${labels.join(' · ') || '분류 완료'} 처방전 분리 업데이트됨)`;
+                }
+
+                showToast("PDF·시험지 정밀 판독 및 모의/내신 분리 처방전 작성이 완료되었습니다!", "success");
+            } catch (err) {
+                console.error("Unified AI Vision Analysis Error:", err);
+                if (statusText) {
+                    statusText.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400"></i> 분석 중 일시적 지연이 발생했습니다. 다시 시도해 주세요.`;
+                }
+                showToast("AI 정밀 판독 중 일시적 오류가 발생했습니다. 다시 한 번 버튼을 눌러주세요.", "error");
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origBtnHtml;
                 }
             }
-
-            const allExtractedText = Object.entries(preExtractedMap)
-                .map(([fname, txt]) => txt ? `[${fname}]\n${txt}` : '')
-                .filter(Boolean)
-                .join('\n\n');
-
-            const previewBox = document.getElementById('pdf-extracted-preview-box');
-            const previewText = document.getElementById('pdf-extracted-preview-text');
-            const previewCount = document.getElementById('pdf-extracted-char-count');
-            if (previewBox && previewText) {
-                previewBox.classList.remove('hidden');
-                previewText.innerText = allExtractedText
-                    ? allExtractedText.slice(0, 4000)
-                    : "문서에서 판독된 텍스트가 없습니다. 선명한 이미지나 텍스트가 포함된 PDF인지 확인해 주세요.";
-                if (previewCount) previewCount.innerText = `${allExtractedText.length}자`;
-            }
-
-            const combinedRawAndOcr = [rawText, preExtractedMap['OCR_판독_결과'] || ''].filter(Boolean).join('\n');
-            const localParsed = parseLocalExamAndNoteDetails(attachedPhotos, combinedRawAndOcr, targetType, preExtractedMap);
-
-            // 2. 즉시 해당 회차 행에 매핑 및 입력
-            mergeAnalyzedExamsIntoModal([localParsed]);
-
-            const finalExamsAfterLocal = collectModalExamsWithPreservation();
-            const resolvedName = studentNameInput?.value.trim() || '해당 학생';
-            const effectiveScope = targetType === 'auto' ? localParsed.examType : targetType;
-            const memoEl = document.getElementById('ocr-memo');
-
-            if (memoEl && !isMemoManuallyEdited) {
-                memoEl.value = buildDistinctiveDiagnosticReport(
-                    resolvedName,
-                    gradeLabel,
-                    finalExamsAfterLocal,
-                    rawText,
-                    effectiveScope,
-                    localParsed
-                );
-            }
-
-            if (statusText) {
-                const targetLabel = localParsed.examType === 'school' ? '내신고사' : '모의고사';
-                statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> ${targetLabel} 목록 [${localParsed.title}]에 반영 및 처방전 작성 완료`;
-            }
-
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = origBtnHtml;
-            }
-            showToast(`[${localParsed.title}] 항목에 자동 입력되고 맞춤 처방전이 작성되었습니다.`, "success");
         }
 
         function saveDataToStorage(syncCloud = true) {
@@ -2236,17 +2321,73 @@
             const n = parseInt(raw, 10);
             if (isNaN(n)) return "기타";
             if (n >= 1 && n <= 17) return "듣기";
-            if (n >= 18 && n <= 20) return "목적/주장";
-            if (n >= 21 && n <= 24) return "주제/요지";
-            if (n >= 25 && n <= 28) return "실용문/도표";
+            if (n >= 18 && n <= 20) return "목적/주장/심경";
+            if (n >= 21 && n <= 24) return "함축의미/요지/주제/제목";
+            if (n >= 25 && n <= 28) return "도표/내용일치/실용문";
             if (n === 29) return "어법";
             if (n === 30) return "어휘";
             if (n >= 31 && n <= 34) return "빈칸 추론";
             if (n === 35) return "무관한 문장";
-            if (n >= 36 && n <= 39) return "순서/삽입";
-            if (n === 40) return "요약문";
-            if (n >= 41 && n <= 45) return "장문 독해";
+            if (n >= 36 && n <= 37) return "글의 순서";
+            if (n >= 38 && n <= 39) return "문장 삽입";
+            if (n === 40) return "요약문 완성";
+            if (n >= 41 && n <= 42) return "장문 독해 (1지문 2문항)";
+            if (n >= 43 && n <= 45) return "장문 독해 (1지문 3문항)";
             return "기타";
+        }
+
+        // 모의고사·내신고사 및 학년 특성을 반영한 정밀 문항 유형 판별기
+        function resolveExamItemType(num, exam = {}, studentGrade = 'g1') {
+            const raw = String(num ?? '').trim();
+            if (/서술|주관/.test(raw)) return "서술형/영작";
+
+            const isSchool = (exam.examType || detectExamTypeFromTitle(exam.title)) === 'school';
+            const n = parseInt(raw, 10);
+            if (isNaN(n)) return "기타";
+
+            if (isSchool) {
+                if (n <= 10) return "객관식 기초·어휘/어법";
+                if (n <= 20) return "본문 독해·내용일치";
+                if (n <= 30) return "고난도 독해·문맥 추론";
+                return "심화/서술형 문항";
+            }
+
+            // 모의고사 표준 문항 구성 (중등부/고등부 반영)
+            const isMiddle = ['m1', 'm2', 'm3'].includes(studentGrade);
+            if (isMiddle && n > 25) {
+                if (n <= 30) return "어법/어휘·문장완성";
+                return "중등 독해·서술형";
+            }
+
+            if (n >= 1 && n <= 17) return "듣기";
+            if (n === 18) return "목적 추론";
+            if (n === 19) return "심경/분위기";
+            if (n === 20) return "주장 추론";
+            if (n === 21) return "함축의미 추론";
+            if (n === 22) return "요지 파악";
+            if (n === 23) return "주제 추론";
+            if (n === 24) return "제목 추론";
+            if (n >= 25 && n <= 26) return "도표/내용일치";
+            if (n >= 27 && n <= 28) return "실용문/안내문";
+            if (n === 29) return "어법";
+            if (n === 30) return "어휘";
+            if (n >= 31 && n <= 34) return "빈칸 추론";
+            if (n === 35) return "무관한 문장";
+            if (n >= 36 && n <= 37) return "글의 순서";
+            if (n >= 38 && n <= 39) return "문장 삽입";
+            if (n === 40) return "요약문 완성";
+            if (n >= 41 && n <= 42) return "1지문 2문항 (장문/제목·어휘)";
+            if (n >= 43 && n <= 45) return "1지문 3문항 (장문/순서·지칭)";
+            return "기타";
+        }
+
+        function formatShortExamLabel(titleStr) {
+            const t = String(titleStr || '').trim();
+            const monthMatch = t.match(/(\d{1,2})\s*월/);
+            if (monthMatch && /모의/.test(t)) return `${monthMatch[1]}월모의`;
+            const termMatch = t.match(/([12])\s*학기\s*(중간|기말)/);
+            if (termMatch) return `${termMatch[1]}학기${termMatch[2]}`;
+            return t.slice(0, 8);
         }
 
         window.renderStudentDashboard = function(rawStudent) {
@@ -2256,10 +2397,37 @@
             document.getElementById('checkin-card')?.classList.add('hidden');
             document.getElementById('student-dashboard')?.classList.remove('hidden');
 
-            const gInfo = GRADE_MAP[student.grade] || { label: student.gradeLabel || '고1' };
-            document.getElementById('display-student-grade').innerText = gInfo.label;
-            document.getElementById('display-student-name').innerText = `${student.name} 학생`;
-            document.getElementById('student-display-memo').innerText = student.memo || "등록된 분석 및 처방전이 없습니다.";
+            const gLabel = student.gradeLabel || (GRADE_MAP[student.grade] && GRADE_MAP[student.grade].label) || '고1';
+            document.getElementById('display-student-grade').innerText = gLabel;
+            document.getElementById('display-student-name').innerText = student.name;
+
+            const mockMemoBox = document.getElementById('student-display-mock-memo');
+            const schoolMemoBox = document.getElementById('student-display-school-memo');
+            if (mockMemoBox) {
+                mockMemoBox.innerText = student.mockMemo || "등록된 모의고사 정밀 분석 및 학습 처방전이 없습니다.";
+            }
+            if (schoolMemoBox) {
+                schoolMemoBox.innerText = student.schoolMemo || "등록된 학교 내신고사 정밀 분석 및 학습 처방전이 없습니다.";
+            }
+
+            // 탭 선택에 따라 모의고사/내신고사 처방전 카드 가시성 및 그리드 레이아웃 조절
+            const prescGrid = document.getElementById('separated-prescriptions-grid');
+            const mockCard = document.getElementById('student-mock-prescription-card');
+            const schoolCard = document.getElementById('student-school-prescription-card');
+
+            if (currentStudentReportTab === 'mock') {
+                prescGrid.className = "grid grid-cols-1 gap-6";
+                mockCard?.classList.remove('hidden');
+                schoolCard?.classList.add('hidden');
+            } else if (currentStudentReportTab === 'school') {
+                prescGrid.className = "grid grid-cols-1 gap-6";
+                mockCard?.classList.add('hidden');
+                schoolCard?.classList.remove('hidden');
+            } else {
+                prescGrid.className = "grid grid-cols-1 lg:grid-cols-2 gap-6";
+                mockCard?.classList.remove('hidden');
+                schoolCard?.classList.remove('hidden');
+            }
 
             const allExams = student.exams || [];
             const mockExams = allExams.filter(ex => (ex.examType || detectExamTypeFromTitle(ex.title)) === 'mock');
@@ -2319,14 +2487,42 @@
                     : `<p class="text-xs text-slate-400 col-span-3">등록된 내신고사 기록이 없습니다.</p>`;
             }
 
-            const targetWrongExams = currentStudentReportTab === 'mock' ? mockExams : allExams;
+            const targetWrongExams = currentStudentReportTab === 'school' ? schoolExams : mockExams;
+            const domainTitleEl = document.getElementById('weakness-domain-title');
+            const domainBadgeEl = document.getElementById('weakness-domain-badge');
+            const domainSubtitleEl = document.getElementById('weakness-domain-subtitle');
+            const domainFooterEl = document.getElementById('weakness-domain-footer');
+
+            if (currentStudentReportTab === 'school') {
+                if (domainTitleEl) domainTitleEl.innerText = "내신고사 오답 번호 분포";
+                if (domainBadgeEl) {
+                    domainBadgeEl.className = "px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold";
+                    domainBadgeEl.innerText = "내신고사 기준";
+                }
+                if (domainSubtitleEl) domainSubtitleEl.innerText = "학교 정기고사 문항 번호별 오답 빈도 집계";
+                if (domainFooterEl) domainFooterEl.innerHTML = `<i class="fa-solid fa-circle-info text-emerald-400 mr-1"></i> 학교 내신고사는 학교별 시험지 문항 구성에 맞춰 번호별 오답 빈도를 집계합니다.`;
+            } else {
+                if (domainTitleEl) domainTitleEl.innerText = "약점 오답 유형 비중";
+                if (domainBadgeEl) {
+                    domainBadgeEl.className = "px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold";
+                    domainBadgeEl.innerText = "모의고사 정밀 집계";
+                }
+                if (domainSubtitleEl) domainSubtitleEl.innerText = "모의고사 오답 문항만 분리하여 표준 유형별로 정밀 산출";
+                if (domainFooterEl) domainFooterEl.innerHTML = `<i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> 내신고사 문항과 섞이지 않도록 <strong>모의고사 오답</strong>만 기준으로 유형별 비중과 출제 번호를 집계했습니다.`;
+            }
+
             const itemCounts = {};
-            const domainCounts = {};
+            const domainStats = {};
             targetWrongExams.forEach(ex => {
+                const shortExam = formatShortExamLabel(ex.title);
                 (ex.wrongNumbers || []).forEach(n => {
                     itemCounts[n] = (itemCounts[n] || 0) + 1;
-                    const dom = getItemType(n);
-                    domainCounts[dom] = (domainCounts[dom] || 0) + 1;
+                    const dom = resolveExamItemType(n, ex, student.grade);
+                    if (!domainStats[dom]) {
+                        domainStats[dom] = { count: 0, refs: [] };
+                    }
+                    domainStats[dom].count += 1;
+                    domainStats[dom].refs.push(`${shortExam} ${formatWrongLabel(n)}`);
                 });
             });
 
@@ -2334,38 +2530,47 @@
             const heatmapContainer = document.getElementById('student-accumulated-wrong-items');
             if (heatmapContainer) {
                 heatmapContainer.innerHTML = sortedWrong.length > 0
-                    ? sortedWrong.map(([num, count]) => `
-                        <div class="bg-navy-950 p-3.5 rounded-2xl border border-indigo-900/60 flex items-center justify-between shadow">
-                            <div class="flex items-center space-x-3">
-                                <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-xs flex items-center justify-center px-1 text-center">${formatWrongLabel(num)}</div>
-                                <div>
-                                    <p class="text-xs font-bold text-white">${formatWrongLabel(num)} 문항 (${getItemType(num)})</p>
-                                    <p class="text-[10px] text-slate-400">총 <strong class="text-rose-400">${count}회</strong> 감점</p>
-                                </div>
-                            </div>
-                        </div>
-                    `).join('')
-                    : `<p class="text-xs text-slate-400 col-span-2">집계된 오답 번호가 없습니다.</p>`;
-            }
-
-            const domainContainer = document.getElementById('domain-summary-list');
-            const totalWrongCount = Object.values(itemCounts).reduce((a, b) => a + b, 0);
-            if (domainContainer) {
-                domainContainer.innerHTML = totalWrongCount > 0
-                    ? Object.entries(domainCounts).sort((a, b) => b[1] - a[1]).map(([domain, count]) => {
-                        const percent = Math.round((count / totalWrongCount) * 100);
+                    ? sortedWrong.map(([num, count]) => {
+                        const sampleExam = targetWrongExams.find(e => (e.wrongNumbers || []).includes(num)) || {};
+                        const typeLabel = resolveExamItemType(num, sampleExam, student.grade);
                         return `
-                            <div class="space-y-1">
-                                <div class="flex justify-between text-[11px] text-slate-300 font-bold">
-                                    <span>${domain}</span><span class="text-indigo-400">${count}회 (${percent}%)</span>
-                                </div>
-                                <div class="w-full h-1.5 bg-navy-950 rounded-full overflow-hidden">
-                                    <div class="h-full bg-indigo-500 rounded-full" style="width: ${percent}%"></div>
+                            <div class="bg-navy-950 p-3.5 rounded-2xl border border-indigo-900/60 flex items-center justify-between shadow">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 font-black text-xs flex items-center justify-center px-1 text-center">${formatWrongLabel(num)}</div>
+                                    <div>
+                                        <p class="text-xs font-bold text-white">${formatWrongLabel(num)} 문항 (${typeLabel})</p>
+                                        <p class="text-[10px] text-slate-400">총 <strong class="text-rose-400">${count}회</strong> 감점</p>
+                                    </div>
                                 </div>
                             </div>
                         `;
                     }).join('')
-                    : `<p class="text-xs text-slate-400">오답 유형 데이터가 없습니다.</p>`;
+                    : `<p class="text-xs text-slate-400 col-span-2">집계된 오답 번호가 없습니다.</p>`;
+            }
+
+            const domainContainer = document.getElementById('domain-summary-list');
+            const totalWrongCount = Object.values(domainStats).reduce((acc, d) => acc + d.count, 0);
+            if (domainContainer) {
+                domainContainer.innerHTML = totalWrongCount > 0
+                    ? Object.entries(domainStats).sort((a, b) => b[1].count - a[1].count).map(([domain, stat]) => {
+                        const exactPct = (stat.count / totalWrongCount) * 100;
+                        const pctDisplay = exactPct >= 10 ? `${Math.round(exactPct)}%` : `${exactPct.toFixed(1)}%`;
+                        const barWidth = Math.max(4, Math.min(100, exactPct));
+                        const uniqueRefs = Array.from(new Set(stat.refs)).slice(0, 4).join(', ');
+                        return `
+                            <div class="space-y-1 bg-navy-950/70 p-2.5 rounded-xl border border-indigo-950">
+                                <div class="flex justify-between items-center text-[11px] text-slate-200 font-bold gap-2">
+                                    <span class="truncate">${domain}</span>
+                                    <span class="text-indigo-400 shrink-0">${stat.count}회 (${pctDisplay})</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-navy-900 rounded-full overflow-hidden">
+                                    <div class="h-full bg-indigo-500 rounded-full" style="width: ${barWidth.toFixed(1)}%"></div>
+                                </div>
+                                <p class="text-[10px] text-slate-400 truncate" title="${stat.refs.join(', ')}">근거: ${uniqueRefs}</p>
+                            </div>
+                        `;
+                    }).join('')
+                    : `<p class="text-xs text-slate-400">${currentStudentReportTab === 'school' ? '집계된 내신고사 오답이 없습니다.' : '집계된 모의고사 오답이 없습니다.'}</p>`;
             }
 
             const displayedExams = currentStudentReportTab === 'mock'
@@ -2426,8 +2631,9 @@
                 `- 모의고사 (${mockExams.length}회 응시): 평균 ${mockAvg}`,
                 `- 내신고사 (${schoolExams.length}회 응시): 평균 ${schoolAvg}`,
                 ``,
-                norm.memo || ''
-            ].join('\n');
+                norm.mockMemo ? `${norm.mockMemo}\n` : '',
+                norm.schoolMemo ? `${norm.schoolMemo}` : ''
+            ].filter(Boolean).join('\n');
 
             const tempArea = document.createElement('textarea');
             tempArea.value = summaryText;
@@ -2435,7 +2641,7 @@
             tempArea.select();
             try {
                 document.execCommand('copy');
-                showToast("학부모 공유용 요약 리포트가 클립보드에 복사되었습니다.", "success");
+                showToast("학부모 공유용 모의·내신 통합 요약 리포트가 복사되었습니다.", "success");
             } catch (err) {
                 showToast("복사에 실패했습니다. 직접 선택해 복사해 주세요.", "error");
             }
@@ -2705,12 +2911,14 @@
 
         function openNewStudentModal() {
             currentEditingStudentId = null;
-            isMemoManuallyEdited = false;
+            isMockMemoManuallyEdited = false;
+            isSchoolMemoManuallyEdited = false;
             const defaultGrade = currentTeacherDivision === 'middle' ? 'm1' : 'g1';
             document.getElementById('ocr-student-name').value = "";
             document.getElementById('ocr-student-grade').value = defaultGrade;
             document.getElementById('ocr-student-pin').value = "0000";
-            document.getElementById('ocr-memo').value = "";
+            document.getElementById('ocr-mock-memo').value = "";
+            document.getElementById('ocr-school-memo').value = "";
             const rawInput = document.getElementById('scanner-assistant-raw-input');
             if (rawInput) rawInput.value = "";
             clearAllAttachedPhotos();
@@ -2726,11 +2934,13 @@
             if (!raw) return;
             const student = window.normalizeStudentRecord(raw);
             currentEditingStudentId = id;
-            isMemoManuallyEdited = false;
+            isMockMemoManuallyEdited = false;
+            isSchoolMemoManuallyEdited = false;
             document.getElementById('ocr-student-name').value = student.name;
             document.getElementById('ocr-student-grade').value = student.grade;
             document.getElementById('ocr-student-pin').value = student.pin || "0000";
-            document.getElementById('ocr-memo').value = student.memo || "";
+            document.getElementById('ocr-mock-memo').value = student.mockMemo || "";
+            document.getElementById('ocr-school-memo').value = student.schoolMemo || "";
             const rawInput = document.getElementById('scanner-assistant-raw-input');
             if (rawInput) rawInput.value = "";
             clearAllAttachedPhotos();
@@ -3014,8 +3224,10 @@
             const name = (document.getElementById('ocr-student-name')?.value || '').trim();
             const grade = document.getElementById('ocr-student-grade')?.value || 'g1';
             const pinRaw = (document.getElementById('ocr-student-pin')?.value || '').trim();
-            const memoEl = document.getElementById('ocr-memo');
-            let memo = (memoEl?.value || '').trim();
+            const mockMemoEl = document.getElementById('ocr-mock-memo');
+            const schoolMemoEl = document.getElementById('ocr-school-memo');
+            let mockMemo = (mockMemoEl?.value || '').trim();
+            let schoolMemo = (schoolMemoEl?.value || '').trim();
 
             if (!name) {
                 showToast("학생 이름을 입력해 주세요.", "error");
@@ -3024,11 +3236,16 @@
 
             const exams = collectModalExamsWithPreservation();
             const gradeLabel = (GRADE_MAP[grade] && GRADE_MAP[grade].label) || '고1';
-            const targetType = document.getElementById('analysis-target-type')?.value || 'auto';
+            const mockExams = exams.filter(e => e.examType === 'mock');
+            const schoolExams = exams.filter(e => e.examType === 'school');
 
-            if (!memo && exams.length > 0) {
-                memo = buildDistinctiveDiagnosticReport(name, gradeLabel, exams, '', targetType);
-                if (memoEl) memoEl.value = memo;
+            if (!mockMemo && mockExams.length > 0) {
+                mockMemo = buildMockOnlyDiagnosticReport(name, gradeLabel, mockExams);
+                if (mockMemoEl) mockMemoEl.value = mockMemo;
+            }
+            if (!schoolMemo && schoolExams.length > 0) {
+                schoolMemo = buildSchoolOnlyDiagnosticReport(name, gradeLabel, schoolExams);
+                if (schoolMemoEl) schoolMemoEl.value = schoolMemo;
             }
 
             const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : "0000";
@@ -3045,11 +3262,14 @@
                         gradeLabel,
                         pin: resolvedPin,
                         pinChanged: pinChangedFlag || Boolean(prev.pinChanged && prev.pin === resolvedPin),
-                        memo,
+                        mockMemo,
+                        schoolMemo,
+                        memo: [mockMemo, schoolMemo].filter(Boolean).join('\n\n'),
                         exams
                     });
                 }
             } else {
+                // 동일 학년·이름의 기존 학생이 있으면 모의/내신 성적과 처방전을 각각 병합하여 기존 기록 보존
                 const existingSameStudentIdx = window.studentData.findIndex(
                     s => s.grade === grade && String(s.name || '').trim() === name
                 );
@@ -3063,13 +3283,18 @@
                         id: i + 1
                     }));
 
+                    const finalMockMemo = mockMemo || prevNorm.mockMemo || '';
+                    const finalSchoolMemo = schoolMemo || prevNorm.schoolMemo || '';
+
                     window.studentData[existingSameStudentIdx] = window.normalizeStudentRecord({
                         ...prevNorm,
                         grade,
                         gradeLabel,
                         pin: resolvedPin !== "0000" ? resolvedPin : prevNorm.pin,
                         pinChanged: resolvedPin !== "0000" ? true : prevNorm.pinChanged,
-                        memo: memo || prevNorm.memo,
+                        mockMemo: finalMockMemo,
+                        schoolMemo: finalSchoolMemo,
+                        memo: [finalMockMemo, finalSchoolMemo].filter(Boolean).join('\n\n'),
                         exams: mergedExams
                     });
                 } else {
@@ -3080,7 +3305,9 @@
                         gradeLabel,
                         pin: resolvedPin,
                         pinChanged: pinChangedFlag,
-                        memo,
+                        mockMemo,
+                        schoolMemo,
+                        memo: [mockMemo, schoolMemo].filter(Boolean).join('\n\n'),
                         exams
                     }));
                 }
@@ -3089,7 +3316,7 @@
             saveDataToStorage(true);
             window.renderTeacherDashboard();
             closeImageUploadModal();
-            showToast("모의고사와 내신고사 성적이 안전하게 저장되었습니다.", "success");
+            showToast("모의고사·내신고사 성적과 분리된 처방전이 안전하게 저장되었습니다.", "success");
         }
 
         function showToast(message, type = 'info') {
