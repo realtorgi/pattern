@@ -1615,11 +1615,18 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && typeof parsed === 'object') {
+                        const LEGACY_MODELS = new Set(["", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"]);
+                        let savedModel = String(parsed.model || AI_DEFAULT_MODEL).trim() || AI_DEFAULT_MODEL;
+                        const migFlag = parsed._migratedHelium === true;
+                        if (!migFlag && LEGACY_MODELS.has(savedModel)) {
+                            savedModel = AI_DEFAULT_MODEL;
+                            try { localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify({ ...parsed, model: savedModel, _migratedHelium: true })); } catch (_) {}
+                        }
                         aiConnectionSettings = {
                             proxyUrl: String(parsed.proxyUrl || '').trim(),
                             adminToken: String(parsed.adminToken || '').trim(),
                             geminiApiKey: String(parsed.geminiApiKey || '').trim(),
-                            model: String(parsed.model || AI_DEFAULT_MODEL).trim() || AI_DEFAULT_MODEL
+                            model: savedModel
                         };
                         return aiConnectionSettings;
                     }
