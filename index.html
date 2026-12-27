@@ -1590,7 +1590,7 @@
             "gemini-2.5-flash",
             "gemini-2.5-pro"
         ];
-        const AI_REQUEST_TIMEOUT_MS = 60000;
+        const AI_REQUEST_TIMEOUT_MS = 180000;
         const AI_FALLBACK_SUMMARY_PREFIX = "[⚠ AI 미연결 - 단순 텍스트 추출 결과]";
         let aiConnectionSettings = null;
 
@@ -1789,11 +1789,14 @@
                 resultEl.innerText = "AI 연결을 테스트하는 중입니다…";
             }
             try {
+                const isGemini3Plus = /^gemini-[34]/i.test(settings.model || AI_DEFAULT_MODEL);
                 const testPayload = {
                     contents: [{ role: "user", parts: [{ text: "연결 테스트입니다. 다른 설명 없이 숫자 2만 답하세요. (1+1=?)" }] }],
-                    generationConfig: { temperature: 0, maxOutputTokens: 16 }
+                    generationConfig: isGemini3Plus
+                        ? { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: "LOW" } }
+                        : { temperature: 0, maxOutputTokens: 256 }
                 };
-                const result = await callAiEndpointRaw(settings, testPayload, { timeoutMs: 25000 });
+                const result = await callAiEndpointRaw(settings, testPayload, { timeoutMs: 90000 });
                 const text = extractGeminiResponseText(result);
                 if (!text) throw Object.assign(new Error("AI가 빈 응답을 반환했습니다."), { userMessage: "AI가 빈 응답을 반환했습니다 — 모델명을 확인해 주세요." });
                 aiConnectionSettings = settings;
@@ -3111,6 +3114,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                         systemInstruction: { parts: [{ text: systemInstruction }] },
                         generationConfig: {
                             responseMimeType: "application/json",
+                            ...(/^gemini-[34]/i.test(loadAiConnectionSettings().model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
                             responseSchema: {
                                 type: "OBJECT",
                                 properties: {
