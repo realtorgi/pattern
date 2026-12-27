@@ -708,7 +708,7 @@
                 <div id="ai-error-banner" class="hidden bg-rose-950/90 border-2 border-rose-500 rounded-2xl p-4 flex items-start gap-3 shadow-lg" role="alert">
                     <i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg mt-0.5"></i>
                     <div class="space-y-1 flex-1">
-                        <p class="font-black text-rose-200 text-xs">⚠ AI 판독에 실패했습니다 — 아래 결과는 단순 텍스트 추출(정규식) 결과입니다</p>
+                        <p id="ai-error-banner-title" class="font-black text-rose-200 text-xs">⚠ AI 판독에 실패했습니다 — 아래 결과는 단순 텍스트 추출(정규식) 결과입니다</p>
                         <p id="ai-error-banner-reason" class="text-[11px] text-rose-100 font-bold leading-relaxed"></p>
                         <p class="text-[10px] text-rose-200/80 leading-relaxed">원장님 모드의 [AI 연결 설정]에서 보안 프록시 URL(권장) 또는 임시 Gemini API 키를 확인한 뒤 다시 실행해 주세요. 저장하기 전에 오답번호·점수를 반드시 직접 확인하세요.</p>
                     </div>
@@ -1513,7 +1513,7 @@
             return false;
         }
 
-        function normalizeDataUrlToJpeg(dataUrl, maxDim = 2000, quality = 0.92) {
+        function normalizeDataUrlToJpeg(dataUrl, maxDim = AI_VISION_MAX_IMAGE_DIM, quality = AI_VISION_JPEG_QUALITY) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -1555,7 +1555,7 @@
                 const count = Math.min(pdfDoc.numPages || 1, maxPages);
                 for (let p = 1; p <= count; p++) {
                     const page = await pdfDoc.getPage(p);
-                    const viewport = page.getViewport({ scale: 2.2 });
+                    const viewport = page.getViewport({ scale: 2.0 });
                     const canvas = document.createElement('canvas');
                     canvas.width = Math.floor(viewport.width);
                     canvas.height = Math.floor(viewport.height);
@@ -1563,8 +1563,8 @@
                     ctx.fillStyle = '#ffffff';
                     ctx.fillRect(0, 0, canvas.width, canvas.height);
                     await page.render({ canvasContext: ctx, viewport }).promise;
-                    const rawJpeg = canvas.toDataURL('image/jpeg', 0.92);
-                    const normalized = await normalizeDataUrlToJpeg(rawJpeg, 2000, 0.92);
+                    const rawJpeg = canvas.toDataURL('image/jpeg', AI_VISION_JPEG_QUALITY);
+                    const normalized = await normalizeDataUrlToJpeg(rawJpeg, AI_VISION_MAX_IMAGE_DIM, AI_VISION_JPEG_QUALITY);
                     images.push({
                         pageNum: p,
                         dataUrl: normalized,
@@ -1593,6 +1593,13 @@
             "gemini-2.5-pro"
         ];
         const AI_REQUEST_TIMEOUT_MS = 180000;
+        // 시험지 자동 2장 분할 순차 판독 설정 (3장 이상일 때만 분할 · 1~2장은 기존과 동일하게 1회 호출)
+        const AI_VISION_BATCH_SIZE = 2;              // 한 번에 판독할 최대 장(페이지) 수
+        const AI_VISION_BATCH_TIMEOUT_MS = 90000;    // 2장 배치 1회 호출 타임아웃 (90초)
+        const AI_VISION_SINGLE_TIMEOUT_MS = 90000;   // 배치 타임아웃 시 1장씩 나눠 재시도할 때의 타임아웃 (90초)
+        const AI_VISION_BATCH_PAUSE_MS = 400;        // 배치 사이 숏 고르기 (무료 티어 RPM 폭주 방지)
+        const AI_VISION_MAX_IMAGE_DIM = 1600;        // 사진·PDF 스캔본 리사이즈 최대 변 (px)
+        const AI_VISION_JPEG_QUALITY = 0.88;         // 리사이즈 JPEG 품질
         const AI_FALLBACK_SUMMARY_PREFIX = "[⚠ AI 미연결 - 단순 텍스트 추출 결과]";
         let aiConnectionSettings = null;
 
@@ -2016,10 +2023,13 @@
         // =====================================================================
         // AI 판독 오류 배너 · 오답번호 검수 박스 UI
         // =====================================================================
-        function showAiErrorBanner(reason) {
+        const AI_ERROR_BANNER_DEFAULT_TITLE = '⚠ AI 판독에 실패했습니다 — 아래 결과는 단순 텍스트 추출(정규식) 결과입니다';
+        function showAiErrorBanner(reason, options = {}) {
             const banner = document.getElementById('ai-error-banner');
             const reasonEl = document.getElementById('ai-error-banner-reason');
+            const titleEl = document.getElementById('ai-error-banner-title');
             if (!banner) return;
+            if (titleEl) titleEl.innerText = options.title || AI_ERROR_BANNER_DEFAULT_TITLE;
             if (reasonEl) reasonEl.innerText = reason || 'AI 연결 설정 또는 인증에 실패했습니다.';
             banner.classList.remove('hidden');
             try { banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
@@ -2985,6 +2995,379 @@
             }
         }
 
+        // =====================================================================
+        // 시험지 자동 2장 분할 순차 판독 — 배치 상태·병합 헬퍼
+        // =====================================================================
+        function sleepMs(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function formatVisionPageRange(start, end) {
+            const s = Number(start) || 1;
+            const e = Number(end) || s;
+            return s === e ? `${s}장` : `${s}~${e}장`;
+        }
+
+        function buildVisionBatchScopeLine(totalPages, start, end) {
+            const s = Number(start) || 1;
+            const e = Number(end) || s;
+            const rangeText = s === e ? `${s}` : `${s}~${e}`;
+            return `[전체 ${totalPages}장 중 ${rangeText}번째 장 — 이 장들에 실제로 보이는 점수·오답·채점 표시만 추출하고, 안 보이는 문항은 추측하지 마십시오]`;
+        }
+
+        function getUnifiedExamAnalysisResponseSchema() {
+            return {
+                type: "OBJECT",
+                properties: {
+                    detectedStudentName: { type: "STRING", nullable: true },
+                    exams: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                examType: { type: "STRING", enum: ["mock", "school"] },
+                                year: { type: "INTEGER", nullable: true },
+                                month: { type: "INTEGER", nullable: true },
+                                semester: { type: "STRING", nullable: true },
+                                termExam: { type: "STRING", nullable: true },
+                                title: { type: "STRING" },
+                                score: { type: "NUMBER", nullable: true },
+                                wrongNumbers: { type: "ARRAY", items: { type: "STRING" } },
+                                itemReasons: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            item: { type: "STRING" },
+                                            markEvidence: { type: "STRING", nullable: true },
+                                            reason: { type: "STRING" }
+                                        },
+                                        required: ["item", "reason"]
+                                    }
+                                },
+                                prescriptionSummary: { type: "STRING" }
+                            },
+                            required: ["examType", "title", "wrongNumbers"]
+                        }
+                    },
+                    itemReasons: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                item: { type: "STRING" },
+                                markEvidence: { type: "STRING", nullable: true },
+                                reason: { type: "STRING" }
+                            },
+                            required: ["item", "reason"]
+                        }
+                    },
+                    uncertainItems: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                item: { type: "STRING" },
+                                reason: { type: "STRING" }
+                            },
+                            required: ["item", "reason"]
+                        }
+                    },
+                    prescriptionSummary: { type: "STRING" },
+                    extractedReadableSummary: { type: "STRING" }
+                },
+                required: ["exams", "itemReasons", "uncertainItems", "prescriptionSummary", "extractedReadableSummary"]
+            };
+        }
+
+        function buildUnifiedExamAnalysisPayload({ userPromptText, visionParts: visionPartsForCall, systemInstructionText, model }) {
+            return {
+                contents: [{ role: "user", parts: [{ text: userPromptText }, ...(visionPartsForCall || [])] }],
+                systemInstruction: { parts: [{ text: systemInstructionText || '' }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    ...(/^gemini-(?:[34]|helium)/i.test(model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
+                    responseSchema: getUnifiedExamAnalysisResponseSchema()
+                }
+            };
+        }
+
+        function buildVisionBatchFailureSummary(failedBatches) {
+            const list = Array.isArray(failedBatches) ? failedBatches : [];
+            const rangeText = list.map(b => formatVisionPageRange(b.start, b.end)).join(', ') || '일부 페이지';
+            const firstErr = list.map(b => (b && b.error && (b.error.userMessage || b.error.message)) || '').find(Boolean) || '알 수 없는 오류';
+            return {
+                rangeText,
+                reason: `일부 페이지(${rangeText}) 판독 실패 — 사유: ${firstErr}`
+            };
+        }
+
+        // 배치별 AI 판독 결과를 하나의 aiResult로 병합한다.
+        // 같은 시험(examType + year + month/semester/termExam 또는 유사 title)은 하나로 합치고,
+        // itemReasons는 반드시 최종 합쳐진 wrongNumbers에 포함된 문항만 남긴다(정답 번호 오탐 차단).
+        function mergeBatchAiResults(batchResults) {
+            const list = Array.isArray(batchResults) ? batchResults : [];
+            const succeeded = [];
+            const failed = [];
+            list.forEach(entry => {
+                if (!entry) return;
+                const res = entry.result || entry.aiResult || null;
+                const ok = entry.ok !== false && res && typeof res === 'object';
+                if (ok) succeeded.push({ start: entry.start, end: entry.end, result: res });
+                else failed.push({ start: entry.start, end: entry.end, error: entry.error || null });
+            });
+
+            if (!succeeded.length) {
+                return { merged: null, failedBatches: failed, successCount: 0, totalCount: list.length };
+            }
+
+            const resolveExamType = (ex) => {
+                if (ex && (ex.examType === 'school' || ex.examType === 'mock')) return ex.examType;
+                return detectExamTypeFromTitle(ex && ex.title);
+            };
+
+            const describeExam = (ex) => {
+                const examType = resolveExamType(ex);
+                const title = String(ex?.title || '').trim();
+                const normTitle = title.replace(/\s+/g, '').toLowerCase();
+                if (examType === 'school') {
+                    const parts = parseSchoolTitleParts(title, {
+                        year: ex?.year, semester: ex?.semester, termExam: ex?.termExam
+                    });
+                    return { examType, title, normTitle, year: parts.year, semester: parts.semester, termExam: parts.termExam, month: null };
+                }
+                let year = (ex?.year !== undefined && ex?.year !== null && ex?.year !== '' && Number.isFinite(Number(ex.year)) && Number(ex.year) > 0)
+                    ? Number(ex.year) : null;
+                if (!year) {
+                    const m = title.match(/(20\d{2})/);
+                    year = m ? parseInt(m[1], 10) : new Date().getFullYear();
+                }
+                let month = (ex?.month !== undefined && ex?.month !== null && ex?.month !== '' && Number.isFinite(Number(ex.month)))
+                    ? Number(ex.month) : null;
+                if (month === null) {
+                    const m = title.match(/(\d{1,2})\s*월/);
+                    month = m ? parseInt(m[1], 10) : null;
+                }
+                return { examType, title, normTitle, year, semester: null, termExam: null, month };
+            };
+
+            const isSameExam = (a, b) => {
+                if (a.examType !== b.examType) return false;
+                if (a.examType === 'school') {
+                    if (a.year && b.year && Number(a.year) !== Number(b.year)) return false;
+                    if (a.semester && b.semester && a.semester !== b.semester) return false;
+                    if (a.termExam && b.termExam && a.termExam !== b.termExam) return false;
+                    if (a.semester && b.semester && a.termExam && b.termExam) return true;
+                    return Boolean(a.normTitle && b.normTitle && (a.normTitle === b.normTitle || a.normTitle.includes(b.normTitle) || b.normTitle.includes(a.normTitle)));
+                }
+                if (a.month && b.month && a.year && b.year && Number(a.month) === Number(b.month) && Number(a.year) === Number(b.year)) return true;
+                if (a.normTitle && b.normTitle && (a.normTitle === b.normTitle || (a.normTitle.length >= 4 && (a.normTitle.includes(b.normTitle) || b.normTitle.includes(a.normTitle))))) return true;
+                return false;
+            };
+
+            const groups = [];
+            succeeded.forEach(({ result }) => {
+                const exams = Array.isArray(result?.exams) ? result.exams : [];
+                exams.forEach(ex => {
+                    if (!ex || typeof ex !== 'object') return;
+                    const meta = describeExam(ex);
+                    let g = groups.find(g => isSameExam(g.meta, meta));
+                    if (!g) {
+                        g = { meta, members: [] };
+                        groups.push(g);
+                    }
+                    if (!g.meta.title && meta.title) g.meta.title = meta.title;
+                    if (!g.meta.normTitle && meta.normTitle) g.meta.normTitle = meta.normTitle;
+                    if (!g.meta.year && meta.year) g.meta.year = meta.year;
+                    if (!g.meta.month && meta.month) g.meta.month = meta.month;
+                    if (!g.meta.semester && meta.semester) g.meta.semester = meta.semester;
+                    if (!g.meta.termExam && meta.termExam) g.meta.termExam = meta.termExam;
+                    g.members.push(ex);
+                });
+            });
+
+            const uncertainItems = [];
+            const uncertainKeys = new Set();
+            const pushUncertain = (item, reason) => {
+                const it = String(item ?? '').trim() || '문항 미상';
+                const rs = String(reason ?? '').trim() || '판독 불확실';
+                const key = `${wrongItemKey(it)}|${rs}`;
+                if (uncertainKeys.has(key)) return;
+                uncertainKeys.add(key);
+                uncertainItems.push({ item: it, reason: rs });
+            };
+
+            const normalizeWrongList = (rawList) => {
+                const out = [];
+                (Array.isArray(rawList) ? rawList : []).forEach(w => {
+                    String(w ?? '').split(/[,;/]+/).forEach(part => {
+                        const norm = normalizeWrongToken(part);
+                        if (norm !== null && !out.some(x => String(x) === String(norm))) out.push(norm);
+                    });
+                });
+                return out;
+            };
+
+            const sortWrongNumbers = (arr) => arr.slice().sort((a, b) => {
+                const aEssay = /서술|주관/.test(String(a));
+                const bEssay = /서술|주관/.test(String(b));
+                if (aEssay !== bEssay) return aEssay ? 1 : -1;
+                const na = parseInt(String(a).replace(/[^0-9]/g, ''), 10);
+                const nb = parseInt(String(b).replace(/[^0-9]/g, ''), 10);
+                if (isNaN(na) && isNaN(nb)) return String(a).localeCompare(String(b));
+                if (isNaN(na)) return 1;
+                if (isNaN(nb)) return -1;
+                return na - nb;
+            });
+
+            const mergeTextList = (texts) => {
+                const cleaned = [];
+                texts.forEach(t => {
+                    const s = String(t ?? '').trim();
+                    if (s && !cleaned.includes(s)) cleaned.push(s);
+                });
+                const filtered = cleaned.filter((s, idx) => !cleaned.some((o, j) => j !== idx && o.length > s.length && o.includes(s)));
+                return filtered.join(' ');
+            };
+
+            const mergeReasonsByKey = (reasons, map) => {
+                sanitizeItemReasons(reasons).forEach(ir => {
+                    const k = wrongItemKey(ir.item);
+                    if (!k) return;
+                    if (!map.has(k)) {
+                        map.set(k, { ...ir });
+                    } else {
+                        const prev = map.get(k);
+                        if (!prev.markEvidence && ir.markEvidence) prev.markEvidence = ir.markEvidence;
+                        if (String(ir.reason || '').length > String(prev.reason || '').length) prev.reason = ir.reason;
+                    }
+                });
+            };
+
+            const mergedExams = groups.map(g => {
+                const wrongNumbers = [];
+                const examReasonsByKey = new Map();
+                const prescTexts = [];
+                const scores = [];
+                let title = '';
+                let yearVal = g.meta.year || null;
+                let monthVal = g.meta.month || null;
+                let semesterVal = g.meta.semester || null;
+                let termExamVal = g.meta.termExam || null;
+
+                g.members.forEach(ex => {
+                    if (!title && typeof ex.title === 'string' && ex.title.trim()) title = ex.title.trim();
+                    if (ex.year !== undefined && ex.year !== null && ex.year !== '' && Number.isFinite(Number(ex.year))) yearVal = Number(ex.year);
+                    if (ex.month !== undefined && ex.month !== null && ex.month !== '' && Number.isFinite(Number(ex.month))) monthVal = Number(ex.month);
+                    if (typeof ex.semester === 'string' && ex.semester.trim()) semesterVal = ex.semester.trim();
+                    if (typeof ex.termExam === 'string' && ex.termExam.trim()) termExamVal = ex.termExam.trim();
+
+                    if (ex.score !== undefined && ex.score !== null && ex.score !== '' && Number.isFinite(Number(ex.score)) && Number(ex.score) >= 0 && Number(ex.score) <= 100) {
+                        scores.push(Number(ex.score));
+                    }
+                    normalizeWrongList(ex.wrongNumbers).forEach(w => {
+                        if (!wrongNumbers.some(x => String(x) === String(w))) wrongNumbers.push(w);
+                    });
+                    if (typeof ex.prescriptionSummary === 'string' && ex.prescriptionSummary.trim()) prescTexts.push(ex.prescriptionSummary.trim());
+                    mergeReasonsByKey(ex.itemReasons, examReasonsByKey);
+                });
+
+                const sortedWrongs = sortWrongNumbers(wrongNumbers);
+                const finalReasons = [];
+                sortedWrongs.forEach(w => {
+                    const k = wrongItemKey(w);
+                    if (examReasonsByKey.has(k) && !finalReasons.includes(examReasonsByKey.get(k))) {
+                        finalReasons.push(examReasonsByKey.get(k));
+                    }
+                });
+
+                const uniqueScores = Array.from(new Set(scores));
+                let score = null;
+                if (uniqueScores.length > 0) {
+                    score = scores[0];
+                    if (uniqueScores.length > 1) {
+                        pushUncertain(`${title || '시험'} 점수`, `배치 간 점수 불일치 확인 필요 (${uniqueScores.map(s => `${s}점`).join(', ')})`);
+                    }
+                }
+
+                const finalTitle = title || (g.meta.examType === 'school'
+                    ? buildSchoolExamTitle(yearVal, semesterVal || '1학기', termExamVal || '중간고사')
+                    : (monthVal ? `${yearVal || new Date().getFullYear()}년 ${monthVal}월 모의고사` : `${yearVal || new Date().getFullYear()}년 모의고사`));
+                const finalPresc = mergeTextList(prescTexts);
+
+                const mergedExam = {
+                    examType: g.meta.examType,
+                    year: yearVal || new Date().getFullYear(),
+                    title: finalTitle,
+                    score,
+                    wrongNumbers: sortedWrongs
+                };
+                if (g.meta.examType === 'school') {
+                    mergedExam.semester = semesterVal || '1학기';
+                    mergedExam.termExam = termExamVal || '중간고사';
+                } else {
+                    mergedExam.month = monthVal;
+                }
+                if (finalReasons.length) mergedExam.itemReasons = finalReasons;
+                if (finalPresc) mergedExam.prescriptionSummary = finalPresc;
+                return mergedExam;
+            });
+
+            const allWrongKeys = new Set();
+            mergedExams.forEach(ex => (ex.wrongNumbers || []).forEach(w => {
+                const k = wrongItemKey(w);
+                if (k) allWrongKeys.add(k);
+            }));
+
+            const topReasonsByKey = new Map();
+            succeeded.forEach(({ result }) => mergeReasonsByKey(result?.itemReasons, topReasonsByKey));
+            const topReasons = [];
+            const seenTopKeys = new Set();
+            mergedExams.forEach(ex => (ex.wrongNumbers || []).forEach(w => {
+                const k = wrongItemKey(w);
+                if (k && allWrongKeys.has(k) && !seenTopKeys.has(k) && topReasonsByKey.has(k)) {
+                    seenTopKeys.add(k);
+                    topReasons.push(topReasonsByKey.get(k));
+                }
+            }));
+
+            succeeded.forEach(({ result }) => {
+                const items = Array.isArray(result?.uncertainItems) ? result.uncertainItems : [];
+                items.forEach(u => {
+                    if (!u) return;
+                    if (typeof u === 'string') pushUncertain(u, '판독 불확실');
+                    else pushUncertain(u.item, u.reason);
+                });
+            });
+
+            let detectedStudentName = null;
+            for (const { result } of succeeded) {
+                const nm = typeof result?.detectedStudentName === 'string' ? result.detectedStudentName.trim() : '';
+                if (nm && nm !== '미입력' && nm !== 'null' && nm !== '없음') {
+                    detectedStudentName = nm;
+                    break;
+                }
+            }
+
+            const summaryParts = [];
+            succeeded.forEach(({ start, end, result }) => {
+                const s = String(result?.extractedReadableSummary || '').trim();
+                if (s) summaryParts.push(`[${formatVisionPageRange(start, end)}] ${s}`);
+            });
+            const prescriptionSummary = mergeTextList(succeeded.map(({ result }) => result?.prescriptionSummary));
+
+            const merged = {
+                detectedStudentName,
+                exams: mergedExams,
+                itemReasons: topReasons,
+                uncertainItems,
+                prescriptionSummary,
+                extractedReadableSummary: summaryParts.join(' | ')
+            };
+
+            return { merged, failedBatches: failed, successCount: succeeded.length, totalCount: list.length };
+        }
+
         async function runUnifiedExamAnalysis() {
             const rulesFromBox = document.getElementById('personal-assistant-rules-input')?.value.trim();
             if (rulesFromBox !== undefined && !document.getElementById('personal-assistant-rules-box')?.classList.contains('hidden')) {
@@ -3022,7 +3405,7 @@
 
             let combinedExtractedText = '';
             const fileNames = attachedPhotos.map(f => f.name);
-            const visionParts = [];
+            const visionPages = [];   // 장(페이지) 단위 묶음: { parts: [{ text: 라벨 }, { inlineData: 이미지 }] }
 
             try {
                 const extractedTextBlocks = [];
@@ -3035,24 +3418,36 @@
                         }
                         const highResPages = await renderPdfPagesToHighResImages(fileObj.dataUrl, 10);
                         highResPages.forEach(pg => {
-                            visionParts.push({ text: `--- [${fileObj.name} - ${pg.pageNum}페이지 스캔본] ---` });
-                            visionParts.push({
-                                inlineData: {
-                                    mimeType: pg.mimeType,
-                                    data: pg.base64Data
-                                }
+                            visionPages.push({
+                                parts: [
+                                    { text: `--- [${fileObj.name} - ${pg.pageNum}페이지 스캔본] ---` },
+                                    {
+                                        inlineData: {
+                                            mimeType: pg.mimeType,
+                                            data: pg.base64Data
+                                        }
+                                    }
+                                ]
                             });
                         });
                     } else {
-                        const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, 2000, 0.92);
-                        visionParts.push({ text: `--- [이미지 파일: ${fileObj.name}] ---` });
-                        visionParts.push({
-                            inlineData: {
-                                mimeType: 'image/jpeg',
-                                data: normJpeg.split(',')[1]
-                            }
+                        const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, AI_VISION_MAX_IMAGE_DIM, AI_VISION_JPEG_QUALITY);
+                        visionPages.push({
+                            parts: [
+                                { text: `--- [이미지 파일: ${fileObj.name}] ---` },
+                                {
+                                    inlineData: {
+                                        mimeType: 'image/jpeg',
+                                        data: normJpeg.split(',')[1]
+                                    }
+                                }
+                            ]
                         });
                     }
+                }
+                const visionParts = visionPages.flatMap(p => p.parts);
+                if (visionPages.length > AI_VISION_BATCH_SIZE && statusText) {
+                    statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> 총 ${visionPages.length}장을 ${AI_VISION_BATCH_SIZE}장씩 나누어 순차 판독합니다...`;
                 }
 
                 combinedExtractedText = extractedTextBlocks.join('\n\n');
@@ -3068,6 +3463,7 @@
 
                 let aiResult = null;
                 let aiFailure = null;
+                let aiPartialFailure = null;   // 일부 배치만 실패했을 때 { rangeText, reason }
                 try {
                     // 이전에 이미 누적된 회차 기록(모달에 불러온 기존 시험)을 종합 처방 참고용으로만 넘긴다.
                     const previousExamContext = buildPreviousExamContextForPrompt(collectModalExamsWithPreservation(), gradeVal);
@@ -3114,78 +3510,87 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
 - 학생의 답안 마킹(연필·볼펜)과 선생님의 채점 표시를 구분할 것
 - 흐리거나 애매한 문항은 추측하지 말고 uncertainItems에 보고하고, 점수가 확인되지 않으면 score를 null로 둘 것`;
 
-                    const payload = {
-                        contents: [{ role: "user", parts: [{ text: userPrompt }, ...visionParts] }],
-                        systemInstruction: { parts: [{ text: systemInstruction }] },
-                        generationConfig: {
-                            responseMimeType: "application/json",
-                            ...(/^gemini-(?:[34]|helium)/i.test(loadAiConnectionSettings().model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
-                            responseSchema: {
-                                type: "OBJECT",
-                                properties: {
-                                    detectedStudentName: { type: "STRING", nullable: true },
-                                    exams: {
-                                        type: "ARRAY",
-                                        items: {
-                                            type: "OBJECT",
-                                            properties: {
-                                                examType: { type: "STRING", enum: ["mock", "school"] },
-                                                year: { type: "INTEGER", nullable: true },
-                                                month: { type: "INTEGER", nullable: true },
-                                                semester: { type: "STRING", nullable: true },
-                                                termExam: { type: "STRING", nullable: true },
-                                                title: { type: "STRING" },
-                                                score: { type: "NUMBER", nullable: true },
-                                                wrongNumbers: { type: "ARRAY", items: { type: "STRING" } },
-                                                itemReasons: {
-                                                    type: "ARRAY",
-                                                    items: {
-                                                        type: "OBJECT",
-                                                        properties: {
-                                                            item: { type: "STRING" },
-                                                            markEvidence: { type: "STRING", nullable: true },
-                                                            reason: { type: "STRING" }
-                                                        },
-                                                        required: ["item", "reason"]
-                                                    }
-                                                },
-                                                prescriptionSummary: { type: "STRING" }
-                                            },
-                                            required: ["examType", "title", "wrongNumbers"]
-                                        }
-                                    },
-                                    itemReasons: {
-                                        type: "ARRAY",
-                                        items: {
-                                            type: "OBJECT",
-                                            properties: {
-                                                item: { type: "STRING" },
-                                                markEvidence: { type: "STRING", nullable: true },
-                                                reason: { type: "STRING" }
-                                            },
-                                            required: ["item", "reason"]
-                                        }
-                                    },
-                                    uncertainItems: {
-                                        type: "ARRAY",
-                                        items: {
-                                            type: "OBJECT",
-                                            properties: {
-                                                item: { type: "STRING" },
-                                                reason: { type: "STRING" }
-                                            },
-                                            required: ["item", "reason"]
-                                        }
-                                    },
-                                    prescriptionSummary: { type: "STRING" },
-                                    extractedReadableSummary: { type: "STRING" }
-                                },
-                                required: ["exams", "itemReasons", "uncertainItems", "prescriptionSummary", "extractedReadableSummary"]
-                            }
-                        }
+                    const aiModelForRequest = loadAiConnectionSettings().model || AI_DEFAULT_MODEL;
+                    const updateBatchProgress = (start, end, note) => {
+                        const rangeText = start === end ? `${start}` : `${start}~${end}`;
+                        const progressLabel = `AI 정밀 판독 중 (${rangeText} / ${visionPages.length}장)${note ? ` — ${note}` : ''}...`;
+                        if (statusText) statusText.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-emerald-400"></i> ${progressLabel}`;
+                        if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${progressLabel}`;
                     };
 
-                    aiResult = await callGeminiVisionWithRetry(payload);
+                    if (visionPages.length > AI_VISION_BATCH_SIZE) {
+                        // 3장 이상: 2장씩 묶어 순차 호출 (예: 5장 → [1,2], [3,4], [5])
+                        const batches = [];
+                        for (let i = 0; i < visionPages.length; i += AI_VISION_BATCH_SIZE) {
+                            const start = i + 1;
+                            const end = Math.min(i + AI_VISION_BATCH_SIZE, visionPages.length);
+                            batches.push({ start, end, pages: visionPages.slice(i, i + AI_VISION_BATCH_SIZE) });
+                        }
+                        const batchResults = [];
+                        for (let bi = 0; bi < batches.length; bi++) {
+                            const batch = batches[bi];
+                            updateBatchProgress(batch.start, batch.end);
+                            const batchPrompt = `${buildVisionBatchScopeLine(visionPages.length, batch.start, batch.end)}\n\n${userPrompt}`;
+                            const batchPayload = buildUnifiedExamAnalysisPayload({
+                                userPromptText: batchPrompt,
+                                visionParts: batch.pages.flatMap(p => p.parts),
+                                systemInstructionText: systemInstruction,
+                                model: aiModelForRequest
+                            });
+                            try {
+                                const res = await callGeminiVisionWithRetry(batchPayload, 2, { timeoutMs: AI_VISION_BATCH_TIMEOUT_MS });
+                                batchResults.push({ start: batch.start, end: batch.end, ok: true, result: res });
+                            } catch (batchErr) {
+                                const isTimeout = Boolean(batchErr && (batchErr.code === 'AI_TIMEOUT' || /timeout/i.test(String(batchErr.message || ''))));
+                                if (batch.pages.length > 1 && isTimeout) {
+                                    // 2장 배치가 타임아웃(90초)되면 자동으로 1장씩 쪼개어 재시도 — 1장도 실패한 경우에만 해당 페이지를 부분 실패로 기록
+                                    console.warn(`AI batch ${batch.start}~${batch.end} timeout — splitting into single pages:`, batchErr);
+                                    for (let pi = 0; pi < batch.pages.length; pi++) {
+                                        const page = batch.pages[pi];
+                                        const pageNo = batch.start + pi;
+                                        updateBatchProgress(pageNo, pageNo, '타임아웃 → 1장씩 재시도');
+                                        const singlePrompt = `${buildVisionBatchScopeLine(visionPages.length, pageNo, pageNo)}\n\n${userPrompt}`;
+                                        const singlePayload = buildUnifiedExamAnalysisPayload({
+                                            userPromptText: singlePrompt,
+                                            visionParts: page.parts,
+                                            systemInstructionText: systemInstruction,
+                                            model: aiModelForRequest
+                                        });
+                                        try {
+                                            const res = await callGeminiVisionWithRetry(singlePayload, 2, { timeoutMs: AI_VISION_SINGLE_TIMEOUT_MS });
+                                            batchResults.push({ start: pageNo, end: pageNo, ok: true, result: res });
+                                        } catch (singleErr) {
+                                            batchResults.push({ start: pageNo, end: pageNo, ok: false, error: singleErr });
+                                        }
+                                        if (pi < batch.pages.length - 1) await sleepMs(AI_VISION_BATCH_PAUSE_MS);
+                                    }
+                                } else {
+                                    batchResults.push({ start: batch.start, end: batch.end, ok: false, error: batchErr });
+                                }
+                            }
+                            if (bi < batches.length - 1) await sleepMs(AI_VISION_BATCH_PAUSE_MS);
+                        }
+
+                        const mergedOutcome = mergeBatchAiResults(batchResults);
+                        if (mergedOutcome.merged) {
+                            aiResult = mergedOutcome.merged;
+                            if (mergedOutcome.failedBatches.length > 0) {
+                                aiPartialFailure = buildVisionBatchFailureSummary(mergedOutcome.failedBatches);
+                            }
+                        } else {
+                            const firstFailed = mergedOutcome.failedBatches[0];
+                            aiFailure = (firstFailed && firstFailed.error) || new Error('모든 페이지 배치 판독에 실패했습니다.');
+                        }
+                    } else {
+                        // 1~2장(또는 이미지 없음): 기존과 똑같이 1회 호출
+                        const payload = buildUnifiedExamAnalysisPayload({
+                            userPromptText: userPrompt,
+                            visionParts,
+                            systemInstructionText: systemInstruction,
+                            model: aiModelForRequest
+                        });
+                        aiResult = await callGeminiVisionWithRetry(payload);
+                    }
                 } catch (apiErr) {
                     // 실패를 조용히 숨기지 않는다: 원장님에게 빨간 배너로 정확한 이유를 보여 준다.
                     aiFailure = apiErr;
@@ -3198,6 +3603,12 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 if (!aiSucceeded) {
                     aiErrorReason = (aiFailure && (aiFailure.userMessage || aiFailure.message)) || '알 수 없는 오류로 AI 판독에 실패했습니다.';
                     showAiErrorBanner(aiErrorReason);
+                } else if (aiPartialFailure) {
+                    // 일부 배치만 실패: 성공한 배치 결과는 유지하되, 실패 페이지를 빨간 배너로 정직하게 표시
+                    aiErrorReason = aiPartialFailure.reason;
+                    showAiErrorBanner(aiPartialFailure.reason, {
+                        title: '⚠ 일부 페이지 AI 판독 실패 — 성공한 페이지의 판독 결과만 반영했습니다 (실패 페이지의 오답은 직접 확인 필요)'
+                    });
                 }
 
                 const resolvedDetectedName = ((aiSucceeded ? aiResult?.detectedStudentName : '') || localAnalysis.detectedStudentName || '').trim();
@@ -3332,14 +3743,18 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                     const labels = [];
                     if (hasMockAnalyzed) labels.push('모의고사');
                     if (hasSchoolAnalyzed) labels.push('내신고사');
-                    if (aiSucceeded) {
+                    if (aiSucceeded && aiPartialFailure) {
+                        statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> 분석 완료 (Gemini AI 부분 판독 · ${escapeAiHtml(aiPartialFailure.rangeText)} 실패) · ${labels.join(' / ')} 성적·오답·처방전 반영됨 — 실패 페이지 오답은 직접 확인 필요`;
+                    } else if (aiSucceeded) {
                         statusText.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i> 분석 완료 (Gemini AI 판독) · ${labels.join(' / ')} 성적·오답·처방전 자동 반영됨`;
                     } else {
                         statusText.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> AI 미연결 — 단순 텍스트 추출로 반영됨 · 오답번호 검수 필요`;
                     }
                 }
 
-                if (aiSucceeded) {
+                if (aiSucceeded && aiPartialFailure) {
+                    showToast(`일부 페이지 판독에 실패했습니다. 성공한 페이지 결과만 반영했습니다. 사유: ${aiErrorReason}`, "error");
+                } else if (aiSucceeded) {
                     showToast("시험/오답 목록에 점수와 오답이 기입되고 처방전이 생성되었습니다! 노란 [오답번호 검수 박스]에서 AI 판독 결과를 확인하세요.", "success");
                 } else {
                     showToast(`AI 판독 실패로 단순 텍스트 추출 결과만 반영했습니다. 사유: ${aiErrorReason}`, "error");
