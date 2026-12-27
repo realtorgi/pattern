@@ -742,8 +742,9 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <label for="ai-setting-model" class="font-bold text-slate-300 text-[11px]">모델명</label>
-                            <input type="text" id="ai-setting-model" list="ai-model-options" placeholder="gemini-3.8-flash" class="flex-1 min-w-[180px] px-2.5 py-2 bg-navy-900 text-slate-100 border border-indigo-800 rounded-lg text-[11px] font-mono" spellcheck="false">
+                            <input type="text" id="ai-setting-model" list="ai-model-options" placeholder="gemini-helium" class="flex-1 min-w-[180px] px-2.5 py-2 bg-navy-900 text-slate-100 border border-indigo-800 rounded-lg text-[11px] font-mono" spellcheck="false">
                             <datalist id="ai-model-options">
+                                <option value="gemini-helium"></option>
                                 <option value="gemini-3.8-flash"></option>
                                 <option value="gemini-3.5-flash-lite"></option>
                                 <option value="gemini-3.6-flash"></option>
@@ -1581,8 +1582,9 @@
         // AI 연결 설정 (원장님 전용 · 브라우저 localStorage 전용 저장 · 코드에 키 저장 없음)
         // =====================================================================
         const AI_SETTINGS_KEY = "seattle_english_ai_connection_v1";
-        const AI_DEFAULT_MODEL = "gemini-3.8-flash";
+        const AI_DEFAULT_MODEL = "gemini-helium";
         const AI_ALLOWED_PROXY_MODELS = [
+            "gemini-helium",
             "gemini-3.8-flash",
             "gemini-3.5-flash-lite",
             "gemini-3.6-flash",
@@ -1789,10 +1791,10 @@
                 resultEl.innerText = "AI 연결을 테스트하는 중입니다…";
             }
             try {
-                const isGemini3Plus = /^gemini-[34]/i.test(settings.model || AI_DEFAULT_MODEL);
+                const supportsThinkingLevel = /^gemini-(?:[34]|helium)/i.test(settings.model || AI_DEFAULT_MODEL);
                 const testPayload = {
                     contents: [{ role: "user", parts: [{ text: "연결 테스트입니다. 다른 설명 없이 숫자 2만 답하세요. (1+1=?)" }] }],
-                    generationConfig: isGemini3Plus
+                    generationConfig: supportsThinkingLevel
                         ? { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: "LOW" } }
                         : { temperature: 0, maxOutputTokens: 256 }
                 };
@@ -2280,13 +2282,13 @@
             const anyOwn = ownReasons.some(r => r.length > 0);
             if (topReasons.length > 0) {
                 if (list.length === 1) {
-                    // 1회차만 있으면 그 회차에 통째로 저장
+                    const allowed = wrongKeysByExam[0];
                     topReasons.forEach(ir => {
                         const k = wrongItemKey(ir.item) || ir.item;
+                        if (allowed.size > 0 && !allowed.has(k)) return;
                         if (!assignedReasons[0].has(k)) assignedReasons[0].set(k, { ...ir });
                     });
                 } else if (anyOwn) {
-                    // AI가 회차별 itemReasons를 직접 준 경우: 번호가 유일하게 일치하는 회차의 빠진 항목만 보충
                     topReasons.forEach(ir => {
                         const key = wrongItemKey(ir.item);
                         const candidates = list.map((ex, idx) => idx).filter(idx => key && wrongKeysByExam[idx].has(key));
@@ -2296,29 +2298,24 @@
                         }
                     });
                 } else {
-                    // 최상위 itemReasons만 온 경우: wrongNumbers 번호가 겹치는 회차에 우선 연결
-                    const unmatched = [];
                     topReasons.forEach(ir => {
                         const key = wrongItemKey(ir.item) || String(ir.item);
                         const candidates = list.map((ex, idx) => idx).filter(idx => key && wrongKeysByExam[idx].has(key));
                         if (candidates.length > 0) {
                             const target = candidates[0];
                             if (!assignedReasons[target].has(key)) assignedReasons[target].set(key, { ...ir });
-                        } else {
-                            unmatched.push(ir);
                         }
                     });
-                    if (unmatched.length > 0) {
-                        // 어느 회차 번호와도 매칭되지 않으면 → 매칭이 가장 많았던 회차(없으면 첫 회차)에 귀속
-                        let bestIdx = 0, bestCount = -1;
-                        assignedReasons.forEach((map, idx) => { if (map.size > bestCount) { bestCount = map.size; bestIdx = idx; } });
-                        unmatched.forEach(ir => {
-                            const k = wrongItemKey(ir.item) || String(ir.item) || `기타${assignedReasons[bestIdx].size}`;
-                            if (!assignedReasons[bestIdx].has(k)) assignedReasons[bestIdx].set(k, { ...ir });
-                        });
-                    }
                 }
             }
+            assignedReasons.forEach((map, idx) => {
+                const allowed = wrongKeysByExam[idx];
+                if (allowed.size > 0) {
+                    Array.from(map.keys()).forEach(k => {
+                        if (!allowed.has(k)) map.delete(k);
+                    });
+                }
+            });
 
             const finalPresc = ownPresc.slice();
             if (topPresc && finalPresc.some(p => !p)) {
@@ -2564,7 +2561,9 @@
             if (/어휘/.test(t)) return '어휘';
             if (/무관/.test(t)) return '무관한 문장';
             if (/주제|제목|요지|함축|주장|목적|심경/.test(t)) return '주제·제목·요지 추론';
-            if (/일치|도표|실용문|안내문/.test(t)) return '내용 일치·도표·실용문';
+            if (/도표|그래프|차트/.test(t)) return '도표';
+            if (/실용문|안내문|광고문/.test(t)) return '실용문·안내문';
+            if (/일치/.test(t)) return '내용 일치/불일치';
             if (/듣기/.test(t)) return '듣기';
             if (/장문/.test(t)) return '장문 독해';
             if (/요약/.test(t)) return '요약문 완성';
@@ -2579,7 +2578,9 @@
             if (t === '듣기') return '듣기';
             if (/목적|주장|심경/.test(t)) return '목적·주장·심경 파악';
             if (/함축|요지|주제|제목/.test(t)) return '주제·제목·요지 추론';
-            if (/도표|일치|실용문|안내문/.test(t)) return '내용 일치·도표·실용문';
+            if (/도표|그래프|차트/.test(t)) return '도표';
+            if (/실용문|안내문|광고문/.test(t)) return '실용문·안내문';
+            if (/일치/.test(t)) return '내용 일치/불일치';
             if (t === '어법') return '어법';
             if (t === '어휘') return '어휘';
             if (/빈칸/.test(t)) return '빈칸 추론';
@@ -2817,7 +2818,9 @@
                 }
             }
             if (latestPresc) {
-                bullets.push(`[최신 회차${latestTitle ? ` · ${latestTitle}` : ''} 개별 처방 요약] ${latestPresc}`);
+                const isActuallyLatest = (preparedExams.length > 0 && latestTitle === (preparedExams[preparedExams.length - 1].exam.title || ''));
+                const headLabel = isActuallyLatest ? '최신 회차' : '최신 분석 기록';
+                bullets.push(`[${headLabel}${latestTitle ? ` · ${latestTitle}` : ''} 개별 처방 요약] ${latestPresc}`);
             }
 
             if (bullets.length === 0) {
@@ -3084,7 +3087,9 @@
 10. 이미지에서 실제로 읽은 내용만 근거로 판단하십시오. 읽을 수 없는 페이지·문항은 추측하지 말고 uncertainItems 또는 extractedReadableSummary에 명시하십시오.
 11. 한 응답에 여러 회차(예: 3월·6월·9월 모의고사, 중간·기말고사)의 시험지가 포함되거나 exams 배열에 여러 시험을 반환하는 경우, exams 배열의 각 시험 객체 안에도 그 회차의 itemReasons(해당 회차 오답의 판독 근거·출제 유형·오답 원인·복습 처방)와 prescriptionSummary(해당 회차의 개별 학습 처방)를 함께 넣으십시오. 최상위 itemReasons와 prescriptionSummary에는 이번에 업로드된 모든 오답에 대한 전체 요약을 그대로 유지하십시오(하위 호환용).
 12. 사용자 프롬프트에 [이전 누적 기록]이 있으면 prescriptionSummary에서 이전 회차 대비 점수·오답 변화와 반복 약점을 짚어 종합 처방을 쓰는 참고로만 사용하십시오. 이번 시험지의 wrongNumbers·itemReasons·markEvidence는 오직 첨부된 이미지/PDF의 빨간펜 채점 표시만 기준으로 판단하고, 이전 누적 기록에 있던 문항을 이번 시험의 wrongNumbers에 넣지 마십시오.
-13. score가 100점이면 보통 wrongNumbers는 빈 배열이어야 합니다. 100점과 오답 문항이 동시에 존재하면 반드시 이미지/메모를 다시 확인하고, 그래도 둘 다 확인된 경우에는 uncertainItems에 {"item":"점수·오답 모순","reason":"점수가 100점(만점)인데 오답 N개가 함께 확인됨"} 형태로 모순 사유를 기록하십시오.`;
+13. score가 100점이면 보통 wrongNumbers는 빈 배열이어야 합니다. 100점과 오답 문항이 동시에 존재하면 반드시 이미지/메모를 다시 확인하고, 그래도 둘 다 확인된 경우에는 uncertainItems에 {"item":"점수·오답 모순","reason":"점수가 100점(만점)인데 오답 N개가 함께 확인됨"} 형태로 모순 사유를 기록하십시오.
+14. 빨간펜·색펜으로 적힌 작은 숫자(예: 정답 번호 ①②③④⑤ 또는 '4', '5')만 있고 빗금(/)·X·V·별표 등 오답 채점 표시가 없는 문항은 절대 오답이 아닙니다. itemReasons에는 오직 해당 회차의 wrongNumbers에 포함된 문항만 넣으십시오(wrongNumbers와 itemReasons는 반드시 1:1 일치).
+15. 학생 학년(예: 중1·중2·중3)과 시험 구분(중학교 내신)에 맞춰 설명하고, 시험지에 실제로 없는 유형(예: 도표·실용문·고교 수능형 용어)은 절대 붙이지 마십시오. 각 오답 문항이 실제로 어떤 문제인지(핵심 지문·정답 근거·학생이 헷갈린 포인트)를 중심으로 분석하십시오.`;
 
                     const userPrompt = `[학생 정보]
 - 학생 이름: ${studentName || '미입력'}
@@ -3114,7 +3119,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                         systemInstruction: { parts: [{ text: systemInstruction }] },
                         generationConfig: {
                             responseMimeType: "application/json",
-                            ...(/^gemini-[34]/i.test(loadAiConnectionSettings().model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
+                            ...(/^gemini-(?:[34]|helium)/i.test(loadAiConnectionSettings().model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: "LOW" } } : {}),
                             responseSchema: {
                                 type: "OBJECT",
                                 properties: {
