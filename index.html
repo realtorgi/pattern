@@ -3830,9 +3830,44 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             }
         }
 
+        function syncAlexParentReportMirror() {
+            try {
+                const list = Array.isArray(window.studentData) ? window.studentData : [];
+                let totalExams = 0;
+                let scoreSum = 0;
+                let scoreCnt = 0;
+                let highRisk = 0;
+                list.forEach(st => {
+                    const exams = Array.isArray(st?.exams) ? st.exams : [];
+                    totalExams += exams.length;
+                    const scores = exams.map(ex => Number(ex?.score)).filter(n => Number.isFinite(n) && n >= 0 && n <= 100);
+                    if (scores.length) {
+                        const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+                        scoreSum += avg;
+                        scoreCnt += 1;
+                        if (avg < 70) highRisk += 1;
+                    }
+                });
+                const avgWrongRate = scoreCnt > 0 ? Math.max(0, Math.min(100, Math.round(100 - (scoreSum / scoreCnt)))) : null;
+                localStorage.setItem('SEA_MIRROR_PARENT_REPORTS_CACHE', JSON.stringify({
+                    status: 'LOCKED_PENDING_APPROVAL',
+                    studentCount: list.length,
+                    examCount: totalExams,
+                    avgWrongRate,
+                    highRiskCount: highRisk,
+                    summary: `학생 ${list.length}명 · 평균 오답률 ${avgWrongRate ?? '-'}% · 고위험군 ${highRisk}명 (발송 보류 잠금)`,
+                    updatedAt: Date.now(),
+                    source: 'pattern',
+                }));
+            } catch (e) {
+                console.warn("Alex mirror cache warning:", e);
+            }
+        }
+
         function saveDataToStorage(syncCloud = true) {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(window.studentData));
+                syncAlexParentReportMirror();
                 if (syncCloud && window.FB_SERVICE && window.FB_SERVICE.isConnected) {
                     window.studentData.forEach(student => {
                         window.FB_SERVICE.saveStudentToCloud(student);
