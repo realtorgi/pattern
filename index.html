@@ -2811,7 +2811,9 @@
 
             let trendLine = '점수 미기재';
             if (count === 1) {
-                trendLine = `${scoreWithTier(0)} (1회 응시 — 다음 회차부터 변화 추이 비교)`;
+                trendLine = tiers[0]
+                    ? `${scores[0]}점 (${tiers[0]}등급 · 1회 응시 — 다음 회차부터 변화 추이 비교)`
+                    : `${scores[0]}점 (1회 응시 — 다음 회차부터 변화 추이 비교)`;
             } else if (count >= 2) {
                 const chain = scores.map((s, i) => scoreWithTier(i)).join(' → ');
                 const deltaText = delta > 0 ? `+${delta}점 상승` : (delta < 0 ? `${delta}점 하락` : '점수 변동 없음');
@@ -4836,7 +4838,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             const hasAnyTrendGrade = trendGradeList.some(Boolean);
             const chainText = scoreCount > 0
                 ? (hasAnyTrendGrade
-                    ? trend.scores.map((s, i) => `${formatDiagScore(s)}점${trendGradeList[i] ? ` (${trendGradeList[i]}등급)` : ''}`).join(' → ')
+                    ? trend.scores.map((s, i) => `${formatDiagScore(s)}점${trendGradeList[i] ? `\u00a0(${trendGradeList[i]}등급)` : ''}`).join(' → ')
                     : `${trend.scores.map(s => formatDiagScore(s)).join(' → ')}점`)
                 : '점수 미기재';
             let deltaChip = '';
