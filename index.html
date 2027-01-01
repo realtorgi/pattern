@@ -338,7 +338,7 @@
                 </div>
 
                 <div class="bg-navy-950/90 p-3.5 rounded-2xl border border-indigo-900/70 text-[11px] text-slate-300 leading-relaxed">
-                    <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> 학원에서 안내받은 초기 비밀번호 또는 본인이 설정한 개인 비밀번호를 입력하세요.
+                    <i class="fa-solid fa-circle-info text-indigo-400 mr-1"></i> 초기 임시 비밀번호는 <strong class="text-indigo-200">1111</strong>입니다. 최초 접속 후 본인 비밀번호로 변경해 주세요.
                 </div>
 
                 <form onsubmit="handleStudentPinVerify(event)" class="space-y-4">
@@ -1099,6 +1099,9 @@
     <script>
         const STORAGE_KEY = "seattle_english_student_data_v3";
         const SETTINGS_KEY = "seattle_english_settings_v3";
+        const INITIAL_STUDENT_PIN = "1111";       // 학생 초기 임시 비밀번호
+        const LEGACY_STUDENT_PIN = "0000";         // 예전 초기 비밀번호 (기존 데이터 인식·이전 전용)
+        const LEGACY_TEACHER_PASSWORD = "1234";     // 예전 선생님 모드 비밀번호 (저장값 이전 전용)
         const MAX_ATTACHED_PHOTOS = 10;
 
         window.currentSystemMode = 'student';
@@ -1262,6 +1265,13 @@
                 if (settings) {
                     const parsed = JSON.parse(settings);
                     teacherPassword = parsed.teacherPassword || "1206";
+                    // 예전 기본값(LEGACY_TEACHER_PASSWORD)이 브라우저에 저장돼 있던 경우 1206으로 강제 이전하고 localStorage에도 다시 저장
+                    // (원장님이 직접 바꾼 다른 비밀번호는 그대로 보존)
+                    if (teacherPassword === LEGACY_TEACHER_PASSWORD) {
+                        teacherPassword = "1206";
+                        parsed.teacherPassword = "1206";
+                        localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed));
+                    }
                     personalAssistantRules = parsed.personalAssistantRules || "";
                     const rulesInput = document.getElementById('personal-assistant-rules-input');
                     if (rulesInput) rulesInput.value = personalAssistantRules;
@@ -1537,10 +1547,18 @@
             const { mockMemo, schoolMemo } = splitLegacyMemoIfNeeded(safeStudent);
             const combinedMemo = [mockMemo, schoolMemo].filter(Boolean).join('\n\n');
 
+            // 학생 임시 비밀번호 1111: 예전 값(0000)·빈 값은 1111로 자동 이전.
+            // 이미 본인이 바꾼 PIN(pinChanged === true)은 절대 건드리지 않는다.
+            const rawPin = src.pin ? String(src.pin) : "";
+            const pinChangedFlag = Boolean(src.pinChanged);
+            const normalizedPin = pinChangedFlag
+                ? (rawPin || INITIAL_STUDENT_PIN)
+                : ((!rawPin || rawPin === LEGACY_STUDENT_PIN || rawPin === INITIAL_STUDENT_PIN) ? INITIAL_STUDENT_PIN : rawPin);
+
             return {
                 ...safeStudent,
-                pin: src.pin ? String(src.pin) : "0000",
-                pinChanged: Boolean(src.pinChanged),
+                pin: normalizedPin,
+                pinChanged: pinChangedFlag,
                 mockMemo,
                 schoolMemo,
                 memo: combinedMemo,
@@ -4300,7 +4318,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             }
             const enteredPin = (document.getElementById('student-pin-input')?.value || '').trim();
 
-            if (enteredPin !== String(student.pin || "0000")) {
+            if (enteredPin !== String(student.pin || INITIAL_STUDENT_PIN)) {
                 showToast("비밀번호가 일치하지 않습니다. 다시 입력해 주세요.", "error");
                 const pinInput = document.getElementById('student-pin-input');
                 if (pinInput) {
@@ -4338,8 +4356,8 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 showToast("비밀번호는 숫자 4자리로 입력해 주세요.", "error");
                 return;
             }
-            if (newPin === "0000") {
-                showToast("초기 번호 대신 다른 4자리 숫자를 입력해 주세요.", "error");
+            if (newPin === INITIAL_STUDENT_PIN || newPin === LEGACY_STUDENT_PIN) {
+                showToast("초기 임시 비밀번호(1111) 대신 다른 4자리 숫자를 입력해 주세요.", "error");
                 return;
             }
             if (newPin !== confirmPin) {
@@ -5772,7 +5790,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             const defaultGrade = currentTeacherDivision === 'middle' ? 'm1' : 'g1';
             document.getElementById('ocr-student-name').value = "";
             document.getElementById('ocr-student-grade').value = defaultGrade;
-            document.getElementById('ocr-student-pin').value = "0000";
+            document.getElementById('ocr-student-pin').value = INITIAL_STUDENT_PIN;
             document.getElementById('ocr-mock-memo').value = "";
             document.getElementById('ocr-school-memo').value = "";
             const rawInput = document.getElementById('scanner-assistant-raw-input');
@@ -5794,7 +5812,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             isSchoolMemoManuallyEdited = false;
             document.getElementById('ocr-student-name').value = student.name;
             document.getElementById('ocr-student-grade').value = student.grade;
-            document.getElementById('ocr-student-pin').value = student.pin || "0000";
+            document.getElementById('ocr-student-pin').value = student.pin || INITIAL_STUDENT_PIN;
             document.getElementById('ocr-mock-memo').value = student.mockMemo || "";
             document.getElementById('ocr-school-memo').value = student.schoolMemo || "";
             const rawInput = document.getElementById('scanner-assistant-raw-input');
@@ -5836,8 +5854,8 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
 
         function resetModalStudentPin() {
             const pinInput = document.getElementById('ocr-student-pin');
-            if (pinInput) pinInput.value = "0000";
-            showToast("학생 비밀번호가 초기 번호로 설정되었습니다. 저장 시 반영됩니다.", "info");
+            if (pinInput) pinInput.value = INITIAL_STUDENT_PIN;
+            showToast("학생 비밀번호가 초기 임시 비밀번호(1111)로 설정되었습니다. 저장 시 반영됩니다.", "info");
         }
 
         function deleteStudent(id) {
@@ -6161,8 +6179,9 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 if (schoolMemoEl) schoolMemoEl.value = schoolMemo;
             }
 
-            const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : "0000";
-            const pinChangedFlag = resolvedPin !== "0000";
+            const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : INITIAL_STUDENT_PIN;
+            // 초기 임시 비밀번호(1111)·예전 초기값(0000)이면 아직 본인 비밀번호로 바꾸지 않은 상태
+            const pinChangedFlag = resolvedPin !== INITIAL_STUDENT_PIN && resolvedPin !== LEGACY_STUDENT_PIN;
 
             // [자동 보고] 저장 유형 판별용 스냅샷 (신규 학생 등록 / 기존 학생 추가 / 수정)
             const patternReportCtx = (function() {
@@ -6219,8 +6238,8 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                         ...prevNorm,
                         grade,
                         gradeLabel,
-                        pin: resolvedPin !== "0000" ? resolvedPin : prevNorm.pin,
-                        pinChanged: resolvedPin !== "0000" ? true : prevNorm.pinChanged,
+                        pin: pinChangedFlag ? resolvedPin : prevNorm.pin,
+                        pinChanged: pinChangedFlag ? true : prevNorm.pinChanged,
                         mockMemo: finalMockMemo,
                         schoolMemo: finalSchoolMemo,
                         memo: [finalMockMemo, finalSchoolMemo].filter(Boolean).join('\n\n'),
