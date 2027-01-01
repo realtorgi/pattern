@@ -1302,6 +1302,7 @@
                 month: parseInt(item.querySelector('.ocr-exam-month')?.value, 10) || '',
                 title: (item.querySelector('.ocr-exam-title')?.value || '').trim(),
                 score: item.querySelector('.ocr-exam-score')?.value ?? '',
+                examGrade: item.querySelector('.ocr-exam-grade')?.value ?? '',
                 wrong: item.querySelector('.ocr-exam-wrong')?.value || '',
                 ...readModalExamRowAnalysis(item)
             }));
@@ -1329,7 +1330,7 @@
         function applyGradeMockPreset() {
             const gradeCode = document.getElementById('ocr-student-grade')?.value || 'g1';
             const schoolRows = collectSchoolRowsOnly();
-            const existingMock = collectMockRowsOnly().filter(r => r.score !== '' || (r.wrong && r.wrong.trim() !== '') || hasExamAnalysisFields(r));
+            const existingMock = collectMockRowsOnly().filter(r => r.score !== '' || (r.wrong && r.wrong.trim() !== '') || (r.examGrade && String(r.examGrade).trim() !== '') || hasExamAnalysisFields(r));
             const preset = getMockPresetExamsForGrade(gradeCode);
 
             existingMock.forEach(filled => {
@@ -1438,7 +1439,7 @@
                     const cleanWrongs = rawWrongs
                         .map(normalizeWrongToken)
                         .filter(v => v !== null);
-                    return {
+                    const normalizedExam = {
                         ...ex,
                         ...extractExamAnalysisFields(ex),
                         id: ex.id || (idx + 1),
@@ -1446,6 +1447,15 @@
                         score: Number(ex.score) || 0,
                         wrongNumbers: cleanWrongs
                     };
+                    // 회차별 선택 입력 등급(1~9) — 값이 없거나 잘못됐으면 필드를 남기지 않아 기존 데이터와 동일하게 동작
+                    const gradeNumRaw = Number(ex.examGrade);
+                    if (ex.examGrade !== '' && ex.examGrade !== null && ex.examGrade !== undefined
+                        && Number.isInteger(gradeNumRaw) && gradeNumRaw >= 1 && gradeNumRaw <= 9) {
+                        normalizedExam.examGrade = gradeNumRaw;
+                    } else {
+                        delete normalizedExam.examGrade;
+                    }
+                    return normalizedExam;
                 });
 
             const toMemoString = (v) => (typeof v === 'string' ? v : (v == null ? '' : (typeof v === 'number' || typeof v === 'boolean' ? String(v) : '')));
@@ -2624,6 +2634,20 @@
             return Number.isFinite(n) && n > 0;
         }
 
+        // 회차별 선택 입력 등급(1~9등급) — 저장 필드명 examGrade (학생 학년 필드 grade와 충돌 없음)
+        function getExamGradeTier(exam) {
+            if (!exam || typeof exam !== 'object') return null;
+            const raw = exam.examGrade;
+            if (raw === '' || raw === null || raw === undefined) return null;
+            const n = Number(raw);
+            return (Number.isInteger(n) && n >= 1 && n <= 9) ? n : null;
+        }
+
+        function formatExamGradeSuffix(exam) {
+            const tier = getExamGradeTier(exam);
+            return tier ? ` (${tier}등급)` : '';
+        }
+
         function parseExamYearFromTitle(title) {
             const t = String(title || '');
             const full = t.match(/(20\d{2})/);
@@ -2773,9 +2797,10 @@
         }
 
         function buildScoreTrendInfo(preparedExams) {
-            const scores = preparedExams
-                .filter(p => isExamScoreRecorded(p.exam.score))
-                .map(p => Number(p.exam.score));
+            const scoredExams = preparedExams.filter(p => isExamScoreRecorded(p.exam.score));
+            const scores = scoredExams.map(p => Number(p.exam.score));
+            const tiers = scoredExams.map(p => getExamGradeTier(p.exam));
+            const scoreWithTier = (idx) => `${scores[idx]}점${tiers[idx] ? ` (${tiers[idx]}등급)` : ''}`;
             const count = scores.length;
             const avg = count ? (scores.reduce((a, b) => a + b, 0) / count).toFixed(1) : null;
             const min = count ? Math.min(...scores) : null;
@@ -2786,9 +2811,9 @@
 
             let trendLine = '점수 미기재';
             if (count === 1) {
-                trendLine = `${scores[0]}점 (1회 응시 — 다음 회차부터 변화 추이 비교)`;
+                trendLine = `${scoreWithTier(0)} (1회 응시 — 다음 회차부터 변화 추이 비교)`;
             } else if (count >= 2) {
-                const chain = scores.map(s => `${s}점`).join(' → ');
+                const chain = scores.map((s, i) => scoreWithTier(i)).join(' → ');
                 const deltaText = delta > 0 ? `+${delta}점 상승` : (delta < 0 ? `${delta}점 하락` : '점수 변동 없음');
                 trendLine = `${chain} (${deltaText})`;
             }
@@ -2931,7 +2956,7 @@
             const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮'];
             prepared.forEach(({ exam, analysis }, idx) => {
                 const mark = circled[idx] || `${idx + 1}.`;
-                const scoreText = isExamScoreRecorded(exam.score) ? `${exam.score}점` : '점수 미기재';
+                const scoreText = isExamScoreRecorded(exam.score) ? `${exam.score}점${formatExamGradeSuffix(exam)}` : '점수 미기재';
                 const wStr = (exam.wrongNumbers || []).length
                     ? exam.wrongNumbers.map(formatWrongLabel).join(', ')
                     : '오답 없음';
@@ -4264,7 +4289,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                                     <div class="flex items-center gap-2">
                                         ${typeBadge}
                                         <span class="font-bold text-xs text-white">${exam.title}</span>
-                                        <span class="${isSchool ? 'bg-emerald-600' : 'bg-indigo-600'} text-white text-[10px] font-black px-2 py-0.5 rounded-full">${exam.score}점</span>
+                                        <span class="${isSchool ? 'bg-emerald-600' : 'bg-indigo-600'} text-white text-[10px] font-black px-2 py-0.5 rounded-full">${exam.score}점${formatExamGradeSuffix(exam)}</span>
                                     </div>
                                     <div class="text-xs text-rose-300">
                                         틀린 문항: ${(exam.wrongNumbers || []).length > 0 ? exam.wrongNumbers.map(formatWrongLabel).join(', ') : '없음'}
@@ -4734,6 +4759,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                     return {
                         title: pe.title,
                         score,
+                        examGrade: matched ? getExamGradeTier(matched) : null,
                         wrongNumbers,
                         items: mergeItems(pe.items, matched ? matched.itemReasons : []),
                         prescription: pe.prescription || (matched && matched.prescriptionSummary) || '',
@@ -4745,6 +4771,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 entries = sortedExams.map(ex => ({
                     title: String(ex.title || '시험명 미상'),
                     score: Number(ex.score) || 0,
+                    examGrade: getExamGradeTier(ex),
                     wrongNumbers: Array.isArray(ex.wrongNumbers) ? ex.wrongNumbers.slice() : [],
                     items: mergeItems([], ex.itemReasons || []),
                     prescription: ex.prescriptionSummary || '',
@@ -4803,8 +4830,14 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             const scoreCount = trend.count;
             const delta = trend.delta;
 
+            const trendGradeList = preparedForStats
+                .filter(p => isExamScoreRecorded(p.exam.score))
+                .map(p => getExamGradeTier(p.exam));
+            const hasAnyTrendGrade = trendGradeList.some(Boolean);
             const chainText = scoreCount > 0
-                ? `${trend.scores.map(s => formatDiagScore(s)).join(' → ')}점`
+                ? (hasAnyTrendGrade
+                    ? trend.scores.map((s, i) => `${formatDiagScore(s)}점${trendGradeList[i] ? ` (${trendGradeList[i]}등급)` : ''}`).join(' → ')
+                    : `${trend.scores.map(s => formatDiagScore(s)).join(' → ')}점`)
                 : '점수 미기재';
             let deltaChip = '';
             if (scoreCount >= 2 && delta !== null) {
@@ -4902,7 +4935,9 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             const accordionHtml = entries.map((e, idx) => {
                 const isLatest = idx === latestIdx;
                 const scoreOk = isExamScoreRecorded(e.score);
-                const scoreBadge = `<span class="px-2.5 py-1 rounded-xl ${accent.badge} border text-[18px] font-black leading-none shrink-0 whitespace-nowrap" style="font-size:18px">${scoreOk ? escapeDiagHtml(formatDiagScore(e.score)) + '점' : '점수 미기재'}</span>`;
+                const entryTier = e.examGrade || getExamGradeTier(e.rawExam);
+                const gradeSuffix = entryTier ? ` (${entryTier}등급)` : '';
+                const scoreBadge = `<span class="px-2.5 py-1 rounded-xl ${accent.badge} border text-[18px] font-black leading-none shrink-0 whitespace-nowrap" style="font-size:18px">${scoreOk ? escapeDiagHtml(formatDiagScore(e.score)) + '점' + gradeSuffix : '점수 미기재'}</span>`;
                 const wrongHeader = formatDiagWrongHeader(e.wrongNumbers);
                 const examMeta = e.rawExam || { title: e.title, examType: isMock ? 'mock' : 'school' };
 
@@ -4967,7 +5002,8 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 if (!list.length) return '';
                 const lines = [];
                 list.forEach((e, i) => {
-                    const scoreText = isExamScoreRecorded(e.score) ? `${formatDiagScore(e.score)}점` : '점수 미기재';
+                    const rawTier = e.examGrade || getExamGradeTier(e.rawExam);
+                    const scoreText = isExamScoreRecorded(e.score) ? `${formatDiagScore(e.score)}점${rawTier ? ` (${rawTier}등급)` : ''}` : '점수 미기재';
                     const wrongText = (e.wrongNumbers || []).map(formatWrongLabel).join(', ') || '오답 없음';
                     lines.push(`${i + 1}. [${e.title}] ${scoreText} | 틀린 문항: ${wrongText}`);
                     (e.items || []).forEach(it => {
@@ -5583,6 +5619,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                 examType: ex.examType || detectExamTypeFromTitle(ex.title),
                 title: ex.title,
                 score: ex.score,
+                ...(ex.examGrade ? { examGrade: ex.examGrade } : {}),
                 wrong: (ex.wrongNumbers || []).join(', '),
                 ...extractExamAnalysisFields(ex)
             }));
@@ -5777,13 +5814,10 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                         <input type="text" class="ocr-exam-title flex-1 min-w-0 px-2.5 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-[11px] font-bold" value="${displayTitle}" placeholder="모의고사명">
                         <button type="button" onclick="this.closest('.ocr-exam-item').remove()" class="px-2 py-1.5 bg-rose-900/70 hover:bg-rose-700 text-white rounded-lg text-[10px] font-bold shrink-0">삭제</button>
                     </div>
-                    <div class="grid grid-cols-5 gap-1.5">
-                        <div class="col-span-2">
-                            <input type="number" step="0.5" class="ocr-exam-score w-full px-2.5 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
-                        </div>
-                        <div class="col-span-3">
-                            <input type="text" class="ocr-exam-wrong w-full px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 31, 34)">
-                        </div>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" step="0.5" class="ocr-exam-score w-[76px] shrink-0 px-2 py-1.5 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score ?? ''}" placeholder="점수">
+                        <input type="number" min="1" max="9" step="1" class="ocr-exam-grade w-[58px] shrink-0 px-1 py-1.5 bg-navy-950 text-amber-300 border border-indigo-800 rounded-lg text-xs font-black text-center" value="${ex.examGrade ?? ''}" placeholder="등급" title="등급 (1~9, 선택 입력 · 빈칸 허용)" aria-label="등급">
+                        <input type="text" class="ocr-exam-wrong flex-1 min-w-0 px-2.5 py-1.5 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${ex.wrong || ''}" placeholder="틀린번호 (예: 31, 34)">
                     </div>
                 `;
             }
@@ -5832,9 +5866,12 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
 
                 const hasScore = scoreRaw !== '' && !isNaN(scoreNum);
                 const hasWrong = wrongNumbers.length > 0;
+                const gradeRaw = String(item.querySelector('.ocr-exam-grade')?.value ?? '').trim();
+                const gradeNum = Number(gradeRaw);
+                const hasGrade = gradeRaw !== '' && Number.isInteger(gradeNum) && gradeNum >= 1 && gradeNum <= 9;
                 const isCustomTitle = Boolean(rawTitle && !/^\d{4}년\s*\d{1,2}월\s*모의고사$/.test(rawTitle));
                 const analysis = readModalExamRowAnalysis(item);
-                if (!hasScore && !hasWrong && !isCustomTitle && !hasExamAnalysisFields(analysis)) return;
+                if (!hasScore && !hasWrong && !hasGrade && !isCustomTitle && !hasExamAnalysisFields(analysis)) return;
 
                 collected.push({
                     id: collected.length + 1,
@@ -5842,6 +5879,7 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                     title: titleVal,
                     score: hasScore ? scoreNum : 0,
                     wrongNumbers,
+                    ...(hasGrade ? { examGrade: gradeNum } : {}),
                     ...analysis
                 });
             });
@@ -5890,6 +5928,19 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
 
             if (!name) {
                 showToast("학생 이름을 입력해 주세요.", "error");
+                return;
+            }
+
+            // 등급 칸 검증 (선택 입력 · 1~9 정수만, 빈칸 허용)
+            const invalidGradeRow = Array.from(document.querySelectorAll('#ocr-mock-exams-list .ocr-exam-item')).find(item => {
+                const g = String(item.querySelector('.ocr-exam-grade')?.value ?? '').trim();
+                if (g === '') return false;
+                const n = Number(g);
+                return !(Number.isInteger(n) && n >= 1 && n <= 9);
+            });
+            if (invalidGradeRow) {
+                const t = (invalidGradeRow.querySelector('.ocr-exam-title')?.value || '').trim() || '모의고사 회차';
+                showToast(`${t}의 등급은 1~9 사이 숫자로 입력해 주세요. (빈칸 허용)`, "error");
                 return;
             }
 
