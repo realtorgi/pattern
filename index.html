@@ -1039,7 +1039,7 @@
         let currentStudentReportTab = 'all';
         let currentExamHistoryFilter = 'all';
         let isTeacherAuthenticated = false;
-        let teacherPassword = "1234";
+        let teacherPassword = "1206";
 
         let currentTeacherDivision = 'all';
         let currentTeacherGradeFilter = 'all';
@@ -1192,7 +1192,7 @@
                 const settings = localStorage.getItem(SETTINGS_KEY);
                 if (settings) {
                     const parsed = JSON.parse(settings);
-                    teacherPassword = parsed.teacherPassword || "1234";
+                    teacherPassword = parsed.teacherPassword || "1206";
                     personalAssistantRules = parsed.personalAssistantRules || "";
                     const rulesInput = document.getElementById('personal-assistant-rules-input');
                     if (rulesInput) rulesInput.value = personalAssistantRules;
