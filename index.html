@@ -85,6 +85,48 @@
             appId: "1:417786307737:web:dabf32b578e4e0f59e0408"
         };
 
+        // ---- 공용 자동 보고 통로 (sea-modified · company_events) ----
+        const COMPANY_EVENTS_FIREBASE_CONFIG = {
+          apiKey: "AIzaSyB3vZHCDCIOZ09kWAOrZFOxowwO4wY2uXw",
+          authDomain: "sea-modified.firebaseapp.com",
+          projectId: "sea-modified",
+          storageBucket: "sea-modified.firebasestorage.app",
+          messagingSenderId: "520643924522",
+          appId: "1:520643924522:web:fa2f1c4d1be2798bd3e953"
+        };
+        const COMPANY_EVENTS_PATH = ['artifacts', 'sea-portal-default', 'public', 'data', 'company_events'];
+        let companyEventsDbPromise = null;
+        let companyEventsAppRef = null;
+        let companyEventsDbRef = null;
+
+        function getCompanyEventsDb() {
+          if (companyEventsDbPromise) return companyEventsDbPromise;
+          companyEventsDbPromise = (async () => {
+            if (companyEventsDbRef) return companyEventsDbRef;
+            if (!companyEventsAppRef) companyEventsAppRef = initializeApp(COMPANY_EVENTS_FIREBASE_CONFIG, 'sea-pattern-company-events');
+            const ceDb = getFirestore(companyEventsAppRef);
+            companyEventsDbRef = ceDb;
+            const ceAuth = getAuth(companyEventsAppRef);
+            try { await signInAnonymously(ceAuth); } catch (e) { console.warn('company_events 익명 인증 실패:', e && (e.code || e.message)); }
+            return ceDb;
+          })().catch(err => { companyEventsDbPromise = null; throw err; });
+          return companyEventsDbPromise;
+        }
+
+        async function sendCompanyEvent(payload) {
+          try {
+            const ceDb = await getCompanyEventsDb();
+            const eventsCol = collection(ceDb, ...COMPANY_EVENTS_PATH);
+            const eventRef = doc(eventsCol);
+            await setDoc(eventRef, payload);
+          } catch (err) {
+            // 자동 보고 실패는 절대 원래 저장을 막지 않습니다.
+            console.warn('company_events 자동 보고 전송 실패(원래 저장은 정상):', err && (err.code || err.message));
+          }
+        }
+
+        window.SEA_COMPANY_EVENTS = { send: sendCompanyEvent };
+
         window.FB_SERVICE = {
             isConnected: false,
             db: null,
@@ -107,11 +149,38 @@
                 }
             },
 
-            async deleteStudentFromCloud(docId) {
+            async deleteStudentFromCloud(docId, studentInfo) {
                 if (!this.isConnected || !this.db || !this.currentUser) return;
                 try {
                     const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'students', String(docId));
                     await deleteDoc(docRef);
+                    // [자동 보고] 학생 삭제 성공 → company_events 전송
+                    try {
+                        const st = studentInfo || {};
+                        const exams = Array.isArray(st.exams) ? st.exams : [];
+                        const gradeLabel = st.gradeLabel || st.grade || '-';
+                        const name = st.name || '학생';
+                        await sendCompanyEvent({
+                            dept: 'pattern',
+                            manager: '알렉스 매니저',
+                            action: 'deleted',
+                            title: `학생 성적 데이터 삭제 — ${name} (${gradeLabel})`,
+                            summary: `${name}(${gradeLabel}) 학생의 성적·오답 기록이 삭제되었습니다. (삭제 전 회차 ${exams.length}회)`,
+                            details: [`· 학생: ${name} (${gradeLabel})`, `· 삭제 전 회차: ${exams.length}회`, '· 학생 문서와 성적·오답·처방전 데이터가 모두 삭제되었습니다.'].join('\n'),
+                            meta: [
+                                { key: '학생', value: name },
+                                { key: '학년', value: gradeLabel },
+                                { key: '삭제 전 회차', value: `${exams.length}회` }
+                            ],
+                            status: 'DELETED',
+                            actionUrl: 'https://realtorgi.github.io/pattern/',
+                            source: 'pattern',
+                            recordId: String(docId),
+                            createdAt: Date.now()
+                        });
+                    } catch (reportErr) {
+                        console.warn('pattern 삭제 자동 보고 실패(삭제는 정상):', reportErr && (reportErr.message || reportErr));
+                    }
                 } catch (e) {
                     console.warn("Cloud Delete Error:", e.message);
                 }
@@ -3905,6 +3974,113 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             }
         }
 
+        // [자동 보고] pattern 시험·성적 저장 성공 시 company_events 상세 이벤트 전송 (실패해도 원래 저장 흐름 무영향)
+        function buildPatternExamEventPayload(student, ctx) {
+            const c = ctx || {};
+            const st = (window.normalizeStudentRecord ? window.normalizeStudentRecord(student || {}) : (student || {})) || {};
+            const exams = Array.isArray(st.exams) ? st.exams : [];
+            const mockExams = exams.filter(e => (e.examType || '') === 'mock');
+            const schoolExams = exams.filter(e => (e.examType || '') === 'school');
+            const gradeLabel = st.gradeLabel || st.grade || '-';
+            const name = st.name || '학생';
+            const scored = exams.filter(e => isExamScoreRecorded(e.score));
+            const avg = scored.length ? (scored.reduce((a, e) => a + Number(e.score), 0) / scored.length) : null;
+            const avgText = avg != null ? (Math.round(avg * 10) / 10).toFixed(1) : '-';
+            const sorted = sortExamsChronologically(exams);
+            const latest = sorted.length ? sorted[sorted.length - 1] : null;
+            const fmtExam = (e) => {
+                if (!e) return '-';
+                const tier = getExamGradeTier(e);
+                const scoreText = isExamScoreRecorded(e.score) ? `${e.score}점${tier ? ` (${tier}등급)` : ''}` : '점수 미기재';
+                const wrongCnt = Array.isArray(e.wrongNumbers) ? e.wrongNumbers.length : 0;
+                const typeLabel = e.examType === 'school' ? '내신' : '모의';
+                return `[${typeLabel}] ${e.title || '제목 없음'} · ${scoreText} · 오답 ${wrongCnt}개`;
+            };
+            const latestTier = latest ? getExamGradeTier(latest) : null;
+            const latestWrong = latest && Array.isArray(latest.wrongNumbers) ? latest.wrongNumbers.length : 0;
+            const latestText = latest
+                ? `${latest.title || '제목 없음'} · ${isExamScoreRecorded(latest.score) ? `${latest.score}점` : '점수 미기재'}${latestTier ? ` (${latestTier}등급)` : ''} · 오답 ${latestWrong}개`
+                : '-';
+            const isNewStudent = !c.existedBefore;
+            const isEdit = Boolean(c.wasEdit);
+            const saveType = isNewStudent ? '신규 학생 등록 + 성적·처방전 저장' : (isEdit ? '학생 성적·처방전 수정 저장' : '기존 학생 성적·처방전 추가 저장');
+            const actionLabel = isNewStudent ? '신규 학생 성적 등록' : (isEdit ? '학생 성적 수정 저장' : '학생 성적 추가 저장');
+            const title = `${actionLabel} — ${name} (${gradeLabel}) 총 ${exams.length}회차`;
+            const summary = `${name}(${gradeLabel}) 학생 성적이 저장되었습니다. 모의고사 ${mockExams.length}회 · 내신 ${schoolExams.length}회 · 평균 ${avgText}점${latest ? ` · 최근 ${latestText}` : ''}`;
+            const lines = [
+                `· 학생: ${name} (${gradeLabel})`,
+                `· 저장 유형: ${saveType}`,
+                `· 총 회차: ${exams.length}회 (모의고사 ${mockExams.length}회 · 내신고사 ${schoolExams.length}회)`,
+                `· 평균 점수: ${avgText}점 (점수 기재 ${scored.length}회)`,
+                `· 최근 회차: ${latestText}`,
+                `· 저장 전 회차 수: ${c.prevExamCount != null ? c.prevExamCount : 0}회 → 저장 후 ${exams.length}회`
+            ];
+            const tail = sorted.slice(-8);
+            if (tail.length) {
+                lines.push('· 회차별 내역(최근 8회):');
+                tail.forEach(e => lines.push(`  - ${fmtExam(e)}`));
+            }
+            const meta = [
+                { key: '학생', value: name },
+                { key: '학년', value: gradeLabel },
+                { key: '총 회차', value: `${exams.length}회 (모의 ${mockExams.length} · 내신 ${schoolExams.length})` },
+                { key: '평균 점수', value: `${avgText}점` },
+                { key: '최근 회차', value: latest ? (latest.title || '-') : '-' },
+                { key: '최근 점수', value: latest && isExamScoreRecorded(latest.score) ? `${latest.score}점` : '-' },
+                { key: '최근 등급', value: latestTier ? `${latestTier}등급` : '미입력' },
+                { key: '오답 수(최근)', value: latest ? `${latestWrong}개` : '-' }
+            ];
+            return {
+                dept: 'pattern',
+                manager: '알렉스 매니저',
+                action: isNewStudent ? 'created' : 'updated',
+                title: title,
+                summary: summary,
+                details: lines.join('\n'),
+                meta: meta,
+                status: isNewStudent ? 'CREATED' : 'UPDATED',
+                actionUrl: 'https://realtorgi.github.io/pattern/',
+                source: 'pattern',
+                recordId: st.id != null ? String(st.id) : '',
+                createdAt: Date.now()
+            };
+        }
+
+        async function reportPatternSave(student, ctx) {
+            try {
+                if (!student) return;
+                if (!window.FB_SERVICE || typeof window.FB_SERVICE.saveStudentToCloud !== 'function') return;
+                if (!window.FB_SERVICE.isConnected || !window.FB_SERVICE.currentUser) return;
+                const cloudOk = await window.FB_SERVICE.saveStudentToCloud(student);
+                if (!cloudOk) return;
+                if (!window.SEA_COMPANY_EVENTS || typeof window.SEA_COMPANY_EVENTS.send !== 'function') return;
+                await window.SEA_COMPANY_EVENTS.send(buildPatternExamEventPayload(student, ctx || {}));
+            } catch (e) {
+                console.warn('pattern 자동 보고 전송 실패(원래 저장은 정상):', e && (e.message || e));
+            }
+        }
+
+        function reportPatternInfo(title, summary, details, meta, statusCode) {
+            try {
+                if (!window.SEA_COMPANY_EVENTS || typeof window.SEA_COMPANY_EVENTS.send !== 'function') return;
+                window.SEA_COMPANY_EVENTS.send({
+                    dept: 'pattern',
+                    manager: '알렉스 매니저',
+                    action: 'info',
+                    title: title,
+                    summary: summary,
+                    details: details,
+                    meta: meta || [],
+                    status: statusCode || 'INFO',
+                    actionUrl: 'https://realtorgi.github.io/pattern/',
+                    source: 'pattern',
+                    createdAt: Date.now()
+                });
+            } catch (e) {
+                console.warn('pattern 자동 보고 생성 실패(저장은 정상):', e && (e.message || e));
+            }
+        }
+
         function initMainScreenHistory() {
             try {
                 if (!window.history.state || !window.history.state.seattlePortalMain) {
@@ -4178,6 +4354,14 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             };
             window.studentData[studentIndex] = updatedStudent;
             saveDataToStorage(true);
+            // [자동 보고] 학생 개인 비밀번호 설정 저장 (비밀번호 값은 보고에 포함하지 않음)
+            reportPatternInfo(
+                `학생 개인 비밀번호 설정 — ${updatedStudent.name || '학생'} (${updatedStudent.gradeLabel || updatedStudent.grade || '-'})`,
+                `${updatedStudent.name || '학생'} 학생이 본인만의 4자리 개인 비밀번호를 설정했습니다. (비밀번호 값은 보고에 포함하지 않음)`,
+                [`· 학생: ${updatedStudent.name || '학생'}`, `· 학년: ${updatedStudent.gradeLabel || updatedStudent.grade || '-'}`, '· 변경: 초기 비밀번호 → 학생 개인 비밀번호 설정 완료'].join('\n'),
+                [{ key: '학생', value: updatedStudent.name || '학생' }, { key: '학년', value: updatedStudent.gradeLabel || updatedStudent.grade || '-' }],
+                'INFO'
+            );
 
             closeStudentPinModal();
             showToast("개인 비밀번호가 안전하게 저장되었습니다.", "success");
@@ -5658,9 +5842,10 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
 
         function deleteStudent(id) {
             showConfirm("정말 이 학생 데이터를 삭제하시겠습니까?", () => {
+                const removedStudentForReport = window.studentData.find(s => s.id === id) || null;
                 window.studentData = window.studentData.filter(s => s.id !== id);
                 saveDataToStorage(false);
-                if (window.FB_SERVICE) window.FB_SERVICE.deleteStudentFromCloud(id);
+                if (window.FB_SERVICE) window.FB_SERVICE.deleteStudentFromCloud(id, removedStudentForReport);
                 window.renderTeacherDashboard();
                 showToast("학생 데이터가 삭제되었습니다.", "info");
             });
@@ -5684,6 +5869,14 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             showConfirm("기본 학생 데이터(9명)로 초기화하시겠습니까?", () => {
                 window.studentData = initialDefaultStudents.map(window.normalizeStudentRecord);
                 saveDataToStorage(true);
+                // [자동 보고] 전체 초기화 실행
+                reportPatternInfo(
+                    '전체 학생 데이터 초기화 — 기본 학생 데이터로 복원',
+                    `전체 학생 성적 데이터가 기본 데이터(${window.studentData.length}명)로 초기화되었습니다.`,
+                    [`· 초기화 후 학생 수: ${window.studentData.length}명`, '· 기본 학생 데이터로 전체 복원'].join('\n'),
+                    [{ key: '학생 수', value: `${window.studentData.length}명` }],
+                    'INFO'
+                );
                 window.renderTeacherDashboard();
                 closeSettingsModal();
                 showToast("기본 데이터로 초기화되었습니다.", "info");
@@ -5711,6 +5904,14 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
                     if (Array.isArray(parsed)) {
                         window.studentData = parsed.map(window.normalizeStudentRecord);
                         saveDataToStorage(true);
+                        // [자동 보고] JSON 백업 복원
+                        reportPatternInfo(
+                            '학생 데이터 백업 복원 — JSON 파일 가져오기',
+                            `백업 JSON 파일로 학생 ${window.studentData.length}명의 성적 데이터가 복원되었습니다.`,
+                            [`· 복원 학생 수: ${window.studentData.length}명`, '· 복원 방식: JSON 백업 파일 가져오기'].join('\n'),
+                            [{ key: '학생 수', value: `${window.studentData.length}명` }],
+                            'INFO'
+                        );
                         window.renderTeacherDashboard();
                         showToast("데이터 복원이 완료되었습니다.", "success");
                     }
@@ -5963,6 +6164,23 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             const resolvedPin = /^\d{4}$/.test(pinRaw) ? pinRaw : "0000";
             const pinChangedFlag = resolvedPin !== "0000";
 
+            // [자동 보고] 저장 유형 판별용 스냅샷 (신규 학생 등록 / 기존 학생 추가 / 수정)
+            const patternReportCtx = (function() {
+                try {
+                    const editingStudent = currentEditingStudentId ? window.studentData.find(s => s.id === currentEditingStudentId) : null;
+                    const sameNameStudent = editingStudent ? null : window.studentData.find(s => s.grade === grade && String(s.name || '').trim() === name);
+                    const baseStudent = editingStudent || sameNameStudent || null;
+                    const baseNorm = baseStudent ? window.normalizeStudentRecord(baseStudent) : null;
+                    return {
+                        existedBefore: Boolean(baseNorm),
+                        wasEdit: Boolean(editingStudent),
+                        prevExamCount: baseNorm && Array.isArray(baseNorm.exams) ? baseNorm.exams.length : 0
+                    };
+                } catch (e) {
+                    return { existedBefore: false, wasEdit: false, prevExamCount: 0 };
+                }
+            })();
+
             if (currentEditingStudentId) {
                 const idx = window.studentData.findIndex(s => s.id === currentEditingStudentId);
                 if (idx !== -1) {
@@ -6028,6 +6246,15 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             window.renderTeacherDashboard();
             closeImageUploadModal();
             showToast("모의고사·내신고사 성적과 분리된 처방전이 안전하게 저장되었습니다.", "success");
+            // [자동 보고] 시험·성적 저장 성공 → company_events 로 상세 이벤트 전송 (실패해도 저장 흐름 무영향)
+            try {
+                const reportedStudent = currentEditingStudentId
+                    ? window.studentData.find(s => s.id === currentEditingStudentId)
+                    : window.studentData.find(s => s.grade === grade && String(s.name || '').trim() === name);
+                reportPatternSave(reportedStudent, patternReportCtx);
+            } catch (reportErr) {
+                console.warn('pattern 자동 보고 준비 실패(저장은 정상):', reportErr && (reportErr.message || reportErr));
+            }
         }
 
         function showToast(message, type = 'info') {
