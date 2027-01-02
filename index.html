@@ -119,9 +119,11 @@
             const eventsCol = collection(ceDb, ...COMPANY_EVENTS_PATH);
             const eventRef = doc(eventsCol);
             await setDoc(eventRef, payload);
+            return true;
           } catch (err) {
             // 자동 보고 실패는 절대 원래 저장을 막지 않습니다.
             console.warn('company_events 자동 보고 전송 실패(원래 저장은 정상):', err && (err.code || err.message));
+            return false;
           }
         }
 
@@ -669,6 +671,38 @@
 
         <!-- VIEW 2: TEACHER MANAGEMENT VIEW -->
         <div id="view-teacher-portal" class="hidden space-y-6">
+            <!-- 시험지 자동 등록 박스 (시험지 사진·PDF 업로드 → AI 판독 → 미리보기 확인 → 저장 및 자동 보고) -->
+            <div id="auto-exam-box" class="bg-gradient-to-br from-emerald-950/70 via-navy-900 to-indigo-950/70 rounded-3xl border-2 border-emerald-500/50 p-4 sm:p-6 shadow-2xl space-y-3.5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <div class="space-y-1 min-w-0">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[10px] font-extrabold">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 시험지 자동 등록
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+                            <i class="fa-solid fa-box-open text-emerald-400"></i> 시험지 자동 등록 박스
+                        </h3>
+                        <p class="text-[11px] text-emerald-100/80 leading-relaxed">
+                            시험지 사진·PDF를 아래 박스에 그냥 올리면 AI가 <strong class="text-emerald-200">학생·시험 종류·회차·점수·등급·오답·총평</strong>을 판독해 미리보기 카드를 띄웁니다. 확인·수정 후 <strong class="text-white">[저장 및 보고]</strong>를 한 번 누르면 끝.
+                        </p>
+                    </div>
+                    <div id="auto-exam-ai-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-600 whitespace-nowrap self-start sm:self-center">AI 연결 확인 중…</div>
+                </div>
+
+                <div id="auto-exam-drop-zone" onclick="document.getElementById('autoExamFileInput').click()" class="border-2 border-dashed border-emerald-400/50 hover:border-emerald-300 bg-navy-950/70 hover:bg-emerald-950/30 p-4 sm:p-5 rounded-2xl text-center cursor-pointer transition space-y-1.5">
+                    <input type="file" id="autoExamFileInput" accept="image/*,.pdf,application/pdf" multiple onchange="processAutoExamUpload(event)" class="hidden">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 mx-auto flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                    </div>
+                    <p class="font-bold text-white text-xs sm:text-sm">시험지 사진 · PDF를 여기에 끌어다 놓거나 눌러서 선택 (최대 10개)</p>
+                    <p class="text-slate-400 text-[10px] leading-relaxed">올리는 즉시 AI가 자동으로 판독을 시작합니다 · 3장 이상이면 2장씩 자동 분할 판독 · PDF는 모든 페이지를 고해상도로 변환합니다.</p>
+                </div>
+
+                <div id="auto-exam-file-list" class="hidden bg-navy-950/80 border border-emerald-500/25 rounded-2xl p-3"></div>
+                <div id="auto-exam-status" class="hidden"></div>
+                <div id="auto-exam-saved-notice" class="hidden"></div>
+                <div id="auto-exam-preview" class="hidden space-y-3.5"></div>
+            </div>
+
             <!-- Header Banner -->
             <div class="bg-gradient-to-r from-purple-950 via-indigo-950 to-navy-900 rounded-3xl border border-purple-500/40 p-6 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-5">
                 <div class="space-y-1 text-center md:text-left">
@@ -1315,6 +1349,8 @@
                 ...getSchoolPresetExamsForGrade()
             ]);
             initPhotoDropZone();
+            initAutoExamDropZone();
+            refreshAutoExamAiBadge();
 
             const gradeSelectEl = document.getElementById('ocr-student-grade');
             if (gradeSelectEl) {
@@ -1786,6 +1822,7 @@
                 badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40";
                 badge.innerHTML = `<i class="fa-solid fa-plug-circle-xmark mr-1"></i>AI 미설정`;
             }
+            try { if (typeof refreshAutoExamAiBadge === 'function') refreshAutoExamAiBadge(); } catch (e) {}
         }
 
         function applyAiSettingsToUi() {
@@ -3388,6 +3425,7 @@
                 const examReasonsByKey = new Map();
                 const prescTexts = [];
                 const scores = [];
+                const tiers = [];
                 let title = '';
                 let yearVal = g.meta.year || null;
                 let monthVal = g.meta.month || null;
@@ -3403,6 +3441,10 @@
 
                     if (ex.score !== undefined && ex.score !== null && ex.score !== '' && Number.isFinite(Number(ex.score)) && Number(ex.score) >= 0 && Number(ex.score) <= 100) {
                         scores.push(Number(ex.score));
+                    }
+                    const tierNumRaw = Number(ex.examGrade);
+                    if (ex.examGrade !== undefined && ex.examGrade !== null && ex.examGrade !== '' && Number.isInteger(tierNumRaw) && tierNumRaw >= 1 && tierNumRaw <= 9) {
+                        tiers.push(tierNumRaw);
                     }
                     normalizeWrongList(ex.wrongNumbers).forEach(w => {
                         if (!wrongNumbers.some(x => String(x) === String(w))) wrongNumbers.push(w);
@@ -3429,6 +3471,14 @@
                     }
                 }
 
+                const uniqueTiers = Array.from(new Set(tiers));
+                let examGrade = null;
+                if (uniqueTiers.length === 1) {
+                    examGrade = uniqueTiers[0];
+                } else if (uniqueTiers.length > 1) {
+                    pushUncertain(`${title || '시험'} 등급`, `배치 간 등급 불일치 확인 필요 (${uniqueTiers.map(t => `${t}등급`).join(', ')})`);
+                }
+
                 const finalTitle = title || (g.meta.examType === 'school'
                     ? buildSchoolExamTitle(yearVal, semesterVal || '1학기', termExamVal || '중간고사')
                     : (monthVal ? `${yearVal || new Date().getFullYear()}년 ${monthVal}월 모의고사` : `${yearVal || new Date().getFullYear()}년 모의고사`));
@@ -3449,6 +3499,7 @@
                 }
                 if (finalReasons.length) mergedExam.itemReasons = finalReasons;
                 if (finalPresc) mergedExam.prescriptionSummary = finalPresc;
+                if (examGrade) mergedExam.examGrade = examGrade;
                 return mergedExam;
             });
 
@@ -3480,12 +3531,17 @@
             });
 
             let detectedStudentName = null;
+            let detectedGrade = null;
+            let detectedSchool = null;
             for (const { result } of succeeded) {
                 const nm = typeof result?.detectedStudentName === 'string' ? result.detectedStudentName.trim() : '';
-                if (nm && nm !== '미입력' && nm !== 'null' && nm !== '없음') {
+                if (!detectedStudentName && nm && nm !== '미입력' && nm !== 'null' && nm !== '없음') {
                     detectedStudentName = nm;
-                    break;
                 }
+                const gr = typeof result?.detectedGrade === 'string' ? result.detectedGrade.trim() : '';
+                if (!detectedGrade && gr && gr !== '미입력' && gr !== 'null' && gr !== '없음') detectedGrade = gr;
+                const sc = typeof result?.detectedSchool === 'string' ? result.detectedSchool.trim() : '';
+                if (!detectedSchool && sc && sc !== '미입력' && sc !== 'null' && sc !== '없음') detectedSchool = sc;
             }
 
             const summaryParts = [];
@@ -3497,6 +3553,8 @@
 
             const merged = {
                 detectedStudentName,
+                detectedGrade,
+                detectedSchool,
                 exams: mergedExams,
                 itemReasons: topReasons,
                 uncertainItems,
@@ -6283,6 +6341,1070 @@ ${combinedExtractedText ? `[PDF 추출 원문 텍스트]\n${combinedExtractedTex
             } catch (reportErr) {
                 console.warn('pattern 자동 보고 준비 실패(저장은 정상):', reportErr && (reportErr.message || reportErr));
             }
+        }
+
+        // =====================================================================
+        // 시험지 자동 등록 박스 (선생님 모드 상단 · 업로드 → AI 판독 → 미리보기 → 저장·보고)
+        // =====================================================================
+        const AUTO_EXAM_MAX_FILES = 10;
+        let autoExamFiles = [];
+        let autoExamAnalysis = null;
+        let autoExamMeta = null;
+        let isAutoExamAnalyzing = false;
+        let autoExamAnalyzeTimer = null;
+        let isAutoExamSaving = false;
+
+        function refreshAutoExamAiBadge() {
+            const badge = document.getElementById('auto-exam-ai-badge');
+            if (!badge) return;
+            const s = loadAiConnectionSettings();
+            const mode = getAiConnectionMode(s);
+            const modelText = escapeAiHtml(s.model || AI_DEFAULT_MODEL);
+            if (mode === 'proxy') {
+                const proxyLabel = s.proxyUrl === DEFAULT_PROXY_URL ? '공용 보안 프록시(sea-gemini-proxy)' : '보안 프록시';
+                badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap self-start sm:self-center';
+                badge.innerHTML = `<i class="fa-solid fa-shield-halved mr-1"></i>AI 연결됨 · ${proxyLabel} · ${modelText}`;
+            } else if (mode === 'direct') {
+                badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap self-start sm:self-center';
+                badge.innerHTML = `<i class="fa-solid fa-key mr-1"></i>내 API 키(임시) · ${modelText}`;
+            } else {
+                badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 whitespace-nowrap self-start sm:self-center';
+                badge.innerHTML = '<i class="fa-solid fa-plug-circle-xmark mr-1"></i>AI 미설정';
+            }
+        }
+
+        function initAutoExamDropZone() {
+            const dropZone = document.getElementById('auto-exam-drop-zone');
+            if (!dropZone) return;
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => { e.preventDefault(); e.stopPropagation(); }, false);
+            });
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => {
+                    dropZone.classList.add('border-emerald-300', 'bg-emerald-950/40');
+                }, false);
+            });
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, () => {
+                    dropZone.classList.remove('border-emerald-300', 'bg-emerald-950/40');
+                }, false);
+            });
+            dropZone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer ? e.dataTransfer.files : null;
+                if (files && files.length > 0) handleAutoExamFiles(files);
+            }, false);
+        }
+
+        function processAutoExamUpload(event) {
+            const files = event.target ? event.target.files : null;
+            if (files && files.length > 0) {
+                handleAutoExamFiles(files);
+                event.target.value = '';
+            }
+        }
+
+        async function handleAutoExamFiles(fileList) {
+            if (isAutoExamAnalyzing) {
+                showToast('AI 판독이 진행 중입니다. 판독이 끝난 뒤 파일을 추가해 주세요.', 'info');
+                return;
+            }
+            if (isAutoExamSaving) return;
+            const validFiles = Array.from(fileList).filter(f =>
+                (f.type && f.type.startsWith('image/')) ||
+                f.type === 'application/pdf' ||
+                /\.pdf$/i.test(f.name || '')
+            );
+            if (!validFiles.length) {
+                showToast('이미지(JPG, PNG) 또는 PDF 파일만 첨부할 수 있습니다.', 'error');
+                return;
+            }
+            const remaining = AUTO_EXAM_MAX_FILES - autoExamFiles.length;
+            if (remaining <= 0) {
+                showToast(`최대 ${AUTO_EXAM_MAX_FILES}개까지만 첨부할 수 있습니다.`, 'error');
+                return;
+            }
+            const selected = validFiles.slice(0, remaining);
+            for (const f of selected) {
+                try { autoExamFiles.push(await readFileAsDataURL(f)); } catch (e) {}
+            }
+            hideAutoExamSavedNotice();
+            autoExamAnalysis = null;
+            autoExamMeta = null;
+            hideAutoExamPreview();
+            renderAutoExamFileList();
+            showToast(`${selected.length}개의 시험지 파일이 첨부되었습니다. AI 판독을 시작합니다…`, 'success');
+            scheduleAutoExamAnalysis(350);
+        }
+
+        function scheduleAutoExamAnalysis(delay = 400) {
+            clearTimeout(autoExamAnalyzeTimer);
+            autoExamAnalyzeTimer = setTimeout(() => { runAutoExamAnalysis(); }, delay);
+        }
+
+        function renderAutoExamFileList() {
+            const box = document.getElementById('auto-exam-file-list');
+            if (!box) return;
+            if (!autoExamFiles.length) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            const dis = isAutoExamAnalyzing || isAutoExamSaving;
+            box.innerHTML = `
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <p class="text-[11px] font-bold text-emerald-300"><i class="fa-solid fa-folder-open mr-1"></i>첨부된 시험지 <span class="text-white">${autoExamFiles.length}</span> / ${AUTO_EXAM_MAX_FILES}개</p>
+                    <button type="button" onclick="clearAutoExamFiles()" ${dis ? 'disabled' : ''} class="px-2.5 py-1 bg-rose-900/60 hover:bg-rose-600 text-rose-200 rounded-lg text-[10px] font-bold ${dis ? 'opacity-40 cursor-not-allowed' : ''}">전체 삭제</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${autoExamFiles.map((f, idx) => {
+                        const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+                        const icon = isPdf ? 'fa-file-pdf text-rose-300' : 'fa-file-image text-indigo-300';
+                        return `<span class="inline-flex items-center gap-1 max-w-full min-w-0 px-2 py-1 bg-navy-900 border border-indigo-800/80 rounded-lg text-[10px] font-bold text-slate-200">
+                            <i class="fa-solid ${icon}"></i>
+                            <span class="truncate max-w-[130px] sm:max-w-[220px]">${escapeAiHtml(f.name || '파일')}</span>
+                            <button type="button" onclick="removeAutoExamFile(${idx})" ${dis ? 'disabled' : ''} class="text-slate-400 hover:text-rose-300 ${dis ? 'opacity-40 cursor-not-allowed' : ''}" title="첨부 삭제"><i class="fa-solid fa-xmark"></i></button>
+                        </span>`;
+                    }).join('')}
+                </div>`;
+        }
+
+        function removeAutoExamFile(index) {
+            if (isAutoExamAnalyzing || isAutoExamSaving) return;
+            autoExamFiles.splice(index, 1);
+            autoExamAnalysis = null;
+            autoExamMeta = null;
+            hideAutoExamPreview();
+            hideAutoExamSavedNotice();
+            renderAutoExamFileList();
+            if (autoExamFiles.length) scheduleAutoExamAnalysis(300);
+        }
+
+        function clearAutoExamFiles() {
+            if (isAutoExamAnalyzing || isAutoExamSaving) return;
+            clearTimeout(autoExamAnalyzeTimer);
+            autoExamFiles = [];
+            autoExamAnalysis = null;
+            autoExamMeta = null;
+            hideAutoExamPreview();
+            hideAutoExamStatus();
+            renderAutoExamFileList();
+        }
+
+        function setAutoExamStatus(kind, html) {
+            const box = document.getElementById('auto-exam-status');
+            if (!box) return;
+            box.classList.remove('hidden');
+            if (kind === 'error') box.className = 'bg-rose-950/80 border border-rose-500/60 rounded-2xl p-3 text-[11px] font-bold text-rose-100 leading-relaxed';
+            else if (kind === 'done') box.className = 'bg-emerald-950/70 border border-emerald-500/50 rounded-2xl p-3 text-[11px] font-bold text-emerald-100 leading-relaxed';
+            else box.className = 'bg-indigo-950/70 border border-indigo-600/60 rounded-2xl p-3 text-[11px] font-bold text-indigo-100 leading-relaxed';
+            box.innerHTML = html;
+        }
+        function hideAutoExamStatus() {
+            const box = document.getElementById('auto-exam-status');
+            if (!box) return;
+            box.classList.add('hidden');
+            box.innerHTML = '';
+        }
+        function hideAutoExamPreview() {
+            const box = document.getElementById('auto-exam-preview');
+            if (!box) return;
+            box.classList.add('hidden');
+            box.innerHTML = '';
+        }
+        function hideAutoExamSavedNotice() {
+            const box = document.getElementById('auto-exam-saved-notice');
+            if (!box) return;
+            box.classList.add('hidden');
+            box.innerHTML = '';
+        }
+
+        function getAutoExamResponseSchema() {
+            return {
+                type: 'OBJECT',
+                properties: {
+                    detectedStudentName: { type: 'STRING', nullable: true },
+                    detectedGrade: { type: 'STRING', nullable: true },
+                    detectedSchool: { type: 'STRING', nullable: true },
+                    exams: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                examType: { type: 'STRING', enum: ['mock', 'school'] },
+                                year: { type: 'INTEGER', nullable: true },
+                                month: { type: 'INTEGER', nullable: true },
+                                semester: { type: 'STRING', nullable: true },
+                                termExam: { type: 'STRING', nullable: true },
+                                title: { type: 'STRING' },
+                                score: { type: 'NUMBER', nullable: true },
+                                examGrade: { type: 'INTEGER', nullable: true },
+                                wrongNumbers: { type: 'ARRAY', items: { type: 'STRING' } },
+                                itemReasons: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: {
+                                            item: { type: 'STRING' },
+                                            markEvidence: { type: 'STRING', nullable: true },
+                                            reason: { type: 'STRING' }
+                                        },
+                                        required: ['item', 'reason']
+                                    }
+                                },
+                                prescriptionSummary: { type: 'STRING' }
+                            },
+                            required: ['examType', 'title', 'wrongNumbers']
+                        }
+                    },
+                    itemReasons: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                item: { type: 'STRING' },
+                                markEvidence: { type: 'STRING', nullable: true },
+                                reason: { type: 'STRING' }
+                            },
+                            required: ['item', 'reason']
+                        }
+                    },
+                    uncertainItems: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                item: { type: 'STRING' },
+                                reason: { type: 'STRING' }
+                            },
+                            required: ['item', 'reason']
+                        }
+                    },
+                    prescriptionSummary: { type: 'STRING' },
+                    extractedReadableSummary: { type: 'STRING' }
+                },
+                required: ['exams', 'itemReasons', 'uncertainItems', 'prescriptionSummary', 'extractedReadableSummary']
+            };
+        }
+
+        function buildAutoExamAnalysisPayload({ userPromptText, visionParts, systemInstructionText, model }) {
+            return {
+                contents: [{ role: 'user', parts: [{ text: userPromptText }, ...(visionParts || [])] }],
+                systemInstruction: { parts: [{ text: systemInstructionText || '' }] },
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    ...(/^gemini-(?:[34]|helium)/i.test(model || AI_DEFAULT_MODEL) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+                    responseSchema: getAutoExamResponseSchema()
+                }
+            };
+        }
+
+        function buildAutoExamRosterLine() {
+            const order = ['m1', 'm2', 'm3', 'g1', 'g2', 'g3'];
+            const labelOf = (code) => (GRADE_MAP[code] && GRADE_MAP[code].label) || code;
+            const groups = {};
+            (window.studentData || []).forEach(raw => {
+                const st = window.normalizeStudentRecord(raw);
+                const key = order.includes(st.grade) ? st.grade : 'g1';
+                if (!groups[key]) groups[key] = [];
+                if (st.name && !groups[key].includes(st.name)) groups[key].push(st.name);
+            });
+            return order.filter(k => groups[k] && groups[k].length).map(k => `${labelOf(k)}: ${groups[k].join(', ')}`).join(' / ') || '없음';
+        }
+
+        function buildAutoExamSystemInstruction() {
+            return `당신은 대한민국 중·고등 영어 전문 학원 'Seattle English Academy'의 원장이자 시험지·오답노트 초정밀 판독 AI 전문가입니다.
+업로드된 고해상도 시험지 이미지(스캔본)와 PDF 원문 텍스트에서 학생 이름·학년·학교, 시험 종류(모의고사/내신고사), 회차 제목, 점수, 등급, 오답 번호, 문항별 오답 원인, 총평을 JSON 스키마대로 정확히 추출하십시오.
+
+[시험지 자동 등록 판독 절대 규칙 — 반드시 지킬 것]
+1. wrongNumbers에는 빨간펜·색펜 등 선생님의 채점 오답 표시(빗금 '/', 'X' 표시, 'V' 체크, 세모 '△', 별표 '★' 등)가 이미지에서 명확히 확인된 문항만 포함하십시오.
+2. 정답 표시인 동그라미('○')만 있거나 아무 채점 표시가 없는 문항, 학생이 연필·검은볼펜으로 표시한 답안 마킹은 절대 wrongNumbers에 넣지 마십시오.
+3. 안 보이거나 흐리거나 애매하면 절대 추측하지 말고 wrongNumbers에 넣지 말며 uncertainItems 배열에 {"item":"12번","reason":"빗금인지 흐려 판독 불확실"} 형태로 보고하십시오.
+4. 점수가 이미지나 입력 메모에서 명확히 확인되지 않으면 score를 추측하지 말고 null로 두십시오. 가채점·원점수 표기가 있으면 그 값을 사용하십시오.
+5. score가 100점(만점)이면 보통 wrongNumbers는 빈 배열이어야 합니다. 100점과 오답이 동시에 확인되면 다시 확인하고, 그래도 둘 다 확인되면 uncertainItems에 {"item":"점수·오답 모순","reason":"점수가 100점(만점)인데 오답 N개가 함께 확인됨"}을 기록하십시오.
+6. 시험 종류(examType): 모의고사·학력평가·학평 → "mock", 학교 내신(중간고사·기말고사) → "school".
+7. 회차 제목(title): 모의고사는 "YYYY년 M월 모의고사"(예: 2026년 6월 모의고사), 내신은 "YYYY년 S학기 중간고사" 또는 "YYYY년 S학기 기말고사"(예: 2026년 2학기 기말고사) 형식으로 정리하십시오. 시험지·파일명에서 연도를 확인할 수 없으면 올해로 추정하되 uncertainItems에 불확실하다고 기록하십시오.
+8. 등급(examGrade): 모의고사 성적표·시험지에 등급(1~9)이 명시되어 있을 때만 1~9 정수로 넣고, 없으면 null로 두십시오. 내신고사에는 등급을 넣지 마십시오(null).
+9. itemReasons에는 wrongNumbers에 포함된 각 오답 번호마다 실제 확인된 채점 근거(markEvidence)와 출제 유형·오답 원인·복습 처방을 적으십시오. wrongNumbers와 itemReasons는 반드시 1:1로 일치해야 하며, 정답이거나 오답이 아닌 문항은 넣지 마십시오.
+10. prescriptionSummary에는 이번 회차의 총평(점수·취약 유형·오답 원인·학습 처방)을 한국어로 간결하게 쓰십시오.
+11. 시험지·성적표에 적힌 학생 이름을 읽어 detectedStudentName에 넣으십시오. [등록 학생 명단]에 같은 이름이 있으면 명단 표기를 우선 사용하십시오. 학년·학교가 보이면 detectedGrade(예: 중2, 고1)·detectedSchool에 넣고, 없으면 null로 두십시오.
+12. 여러 페이지에 걸친 시험지는 페이지 경계에서 문항 번호가 누락·중복되지 않았는지 확인하십시오. 한 응답에 여러 회차 시험지가 섞여 있으면 exams 배열에 여러 시험 객체로 반환하고, 각 시험 객체 안에도 그 회차의 itemReasons·prescriptionSummary를 넣으십시오.
+13. 학생 학년(예: 중1·중2·중3·고1)과 시험 구분에 맞는 눈높이로 설명하고, 시험지에 실제로 없는 유형(예: 중등 내신에 도표·실용문·수능형 용어)은 절대 붙이지 마십시오.`;
+        }
+
+        function buildAutoExamUserPrompt({ rosterLine, combinedExtractedText, totalPages }) {
+            return `[등록 학생 명단 (학년: 이름)]
+${rosterLine}
+
+[요청]
+업로드된 시험지 사진/PDF ${totalPages ? `(총 ${totalPages}장) ` : ''}에서 아래 항목을 추출해 JSON으로 반환하십시오:
+- 학생 이름·학년·학교 (detectedStudentName / detectedGrade / detectedSchool)
+- 시험 종류(모의고사 mock / 내신고사 school), 회차 제목(YYYY년 M월 모의고사 / YYYY년 S학기 중간·기말고사)
+- 점수(score · 불명확하면 null), 등급(examGrade · 모의고사 성적표에 등급이 명시된 경우만 1~9, 없으면 null)
+- 오답 번호(wrongNumbers · 빨간펜 등 채점 오답 표시가 확인된 문항만)
+- 문항별 오답 원인(itemReasons · markEvidence 포함), 회차 총평(prescriptionSummary)
+- 판독 불확실·모순 항목(uncertainItems)
+${combinedExtractedText ? `\n[PDF 추출 원문 텍스트]\n${combinedExtractedText.slice(0, 3500)}\n` : ''}
+[위 판독 절대 규칙 재강조]
+- 빨간펜/색펜 채점 오답 표시(빗금, X, V, △, ★ 등)가 명확히 확인된 문항만 wrongNumbers에 포함
+- 정답 동그라미(○)만 있는 문항, 채점 표시가 없는 문항, 학생의 답안 마킹은 절대 오답으로 넣지 말 것
+- 흐리거나 애매한 문항은 추측하지 말고 uncertainItems에 보고, 점수가 확인되지 않으면 score는 null
+- 등급은 모의고사 성적표에 등급이 명시된 경우에만 examGrade에 숫자로, 없으면 null
+- 100점과 오답이 함께 보이면 반드시 재확인 후 uncertainItems에 모순 기록`;
+        }
+
+        async function buildAutoExamVisionPages(files) {
+            const visionPages = [];
+            const extractedTextBlocks = [];
+            for (const fileObj of files) {
+                const isPdf = fileObj.type === 'application/pdf' || /\.pdf$/i.test(fileObj.name || '');
+                if (isPdf) {
+                    const pdfText = await extractRealTextFromPdfDataUrl(fileObj.dataUrl);
+                    if (pdfText) extractedTextBlocks.push(`[PDF 파일: ${fileObj.name} 원문 텍스트]\n${pdfText.slice(0, 3500)}`);
+                    const highResPages = await renderPdfPagesToHighResImages(fileObj.dataUrl, 10);
+                    highResPages.forEach(pg => {
+                        visionPages.push({
+                            parts: [
+                                { text: `--- [${fileObj.name} - ${pg.pageNum}페이지 스캔본] ---` },
+                                { inlineData: { mimeType: pg.mimeType, data: pg.base64Data } }
+                            ]
+                        });
+                    });
+                } else {
+                    const normJpeg = await normalizeDataUrlToJpeg(fileObj.dataUrl, AI_VISION_MAX_IMAGE_DIM, AI_VISION_JPEG_QUALITY);
+                    visionPages.push({
+                        parts: [
+                            { text: `--- [이미지 파일: ${fileObj.name}] ---` },
+                            { inlineData: { mimeType: 'image/jpeg', data: normJpeg.split(',')[1] } }
+                        ]
+                    });
+                }
+            }
+            return { visionPages, combinedExtractedText: extractedTextBlocks.join('\n\n') };
+        }
+
+        function normalizeAutoExamResult(raw, fileNames) {
+            const src = (raw && typeof raw === 'object') ? raw : {};
+            const rawExams = Array.isArray(src.exams) ? src.exams : [];
+            const cleanName = (v) => {
+                const s = String(v ?? '').trim();
+                return (s && s !== '미입력' && s !== 'null' && s !== '없음') ? s : '';
+            };
+            const exams = rawExams.filter(ex => ex && typeof ex === 'object').map(ex => {
+                const examType = (ex.examType === 'school' || ex.examType === 'mock') ? ex.examType : detectExamTypeFromTitle(ex.title);
+                const wrongNumbers = [];
+                (Array.isArray(ex.wrongNumbers) ? ex.wrongNumbers : []).forEach(w => {
+                    String(w ?? '').split(/[,;/]+/).forEach(part => {
+                        const norm = normalizeWrongToken(part);
+                        if (norm !== null && !wrongNumbers.some(x => String(x) === String(norm))) wrongNumbers.push(norm);
+                    });
+                });
+                wrongNumbers.sort((a, b) => {
+                    const ae = /서술|주관/.test(String(a)), be = /서술|주관/.test(String(b));
+                    if (ae !== be) return ae ? 1 : -1;
+                    const na = parseInt(String(a).replace(/[^0-9]/g, ''), 10), nb = parseInt(String(b).replace(/[^0-9]/g, ''), 10);
+                    return (isNaN(na) ? 999 : na) - (isNaN(nb) ? 999 : nb);
+                });
+                const allowedKeys = new Set(wrongNumbers.map(wrongItemKey));
+                const itemReasons = sanitizeItemReasons(ex.itemReasons).filter(ir => allowedKeys.has(wrongItemKey(ir.item)));
+                const scoreNum = Number(ex.score);
+                const hasScore = ex.score !== null && ex.score !== undefined && ex.score !== '' && Number.isFinite(scoreNum) && scoreNum >= 0 && scoreNum <= 100;
+                const tierNum = Number(ex.examGrade);
+                const examGrade = (examType === 'mock' && ex.examGrade !== null && ex.examGrade !== undefined && ex.examGrade !== '' && Number.isInteger(tierNum) && tierNum >= 1 && tierNum <= 9) ? tierNum : null;
+                let title = String(ex.title || '').trim();
+                if (!title) {
+                    if (examType === 'school') {
+                        const parts = parseSchoolTitleParts('', ex);
+                        title = buildSchoolExamTitle(parts.year, parts.semester, parts.termExam);
+                    } else {
+                        const m = String(ex.month ?? '').match(/\d+/) ? Number(ex.month) : null;
+                        title = `${Number(ex.year) || new Date().getFullYear()}년 ${m || ''}월 모의고사`.replace(/\s+/g, ' ');
+                    }
+                }
+                return {
+                    examType,
+                    title,
+                    score: hasScore ? scoreNum : null,
+                    examGrade,
+                    wrongNumbers,
+                    itemReasons,
+                    prescriptionSummary: String(ex.prescriptionSummary || '').trim()
+                };
+            });
+            const uncertainItems = [];
+            (Array.isArray(src.uncertainItems) ? src.uncertainItems : []).forEach(u => {
+                if (!u) return;
+                if (typeof u === 'string') uncertainItems.push({ item: '판독 불확실', reason: u });
+                else if (u.item || u.reason) uncertainItems.push({ item: String(u.item || '문항 미상').trim(), reason: String(u.reason || '판독 불확실').trim() });
+            });
+            return {
+                detectedStudentName: cleanName(src.detectedStudentName),
+                detectedGrade: cleanName(src.detectedGrade),
+                detectedSchool: cleanName(src.detectedSchool),
+                exams,
+                uncertainItems,
+                extractedReadableSummary: String(src.extractedReadableSummary || '').trim(),
+                fileNames: (fileNames || []).slice()
+            };
+        }
+
+        async function runAutoExamAnalysis() {
+            if (isAutoExamAnalyzing || isAutoExamSaving) return;
+            if (!autoExamFiles.length) return;
+            clearTimeout(autoExamAnalyzeTimer);
+            isAutoExamAnalyzing = true;
+            autoExamAnalysis = null;
+            autoExamMeta = null;
+            hideAutoExamPreview();
+            hideAutoExamSavedNotice();
+            renderAutoExamFileList();
+            const filesSnapshot = autoExamFiles.slice();
+            const fileNames = filesSnapshot.map(f => f.name);
+            const settings = loadAiConnectionSettings();
+            const model = settings.model || AI_DEFAULT_MODEL;
+            setAutoExamStatus('busy', '<i class="fa-solid fa-spinner fa-spin text-emerald-300 mr-1.5"></i>시험지 변환 중… PDF 페이지를 고해상도 이미지로 준비하고 있습니다.');
+            try {
+                const { visionPages, combinedExtractedText } = await buildAutoExamVisionPages(filesSnapshot);
+                if (!visionPages.length) {
+                    throw Object.assign(new Error('변환 가능한 시험지 이미지가 없습니다.'), { userMessage: '첨부한 파일에서 판독할 페이지를 만들지 못했습니다. JPG·PNG 이미지나 PDF를 다시 올려 주세요.' });
+                }
+                const rosterLine = buildAutoExamRosterLine();
+                const systemInstruction = buildAutoExamSystemInstruction();
+                const userPrompt = buildAutoExamUserPrompt({ rosterLine, combinedExtractedText, totalPages: visionPages.length });
+                let aiResult = null;
+                let aiFailure = null;
+                let partialFailure = null;
+
+                const updateAutoProgress = (start, end, note) => {
+                    const rangeText = start === end ? `${start}` : `${start}~${end}`;
+                    setAutoExamStatus('busy', `<i class="fa-solid fa-spinner fa-spin text-emerald-300 mr-1.5"></i>AI가 시험지를 판독 중입니다 (${rangeText} / ${visionPages.length}장)${note ? ` — ${escapeAiHtml(note)}` : ''}…`);
+                };
+
+                if (visionPages.length > AI_VISION_BATCH_SIZE) {
+                    const batches = [];
+                    for (let i = 0; i < visionPages.length; i += AI_VISION_BATCH_SIZE) {
+                        const start = i + 1;
+                        const end = Math.min(i + AI_VISION_BATCH_SIZE, visionPages.length);
+                        batches.push({ start, end, pages: visionPages.slice(i, i + AI_VISION_BATCH_SIZE) });
+                    }
+                    const batchResults = [];
+                    for (let bi = 0; bi < batches.length; bi++) {
+                        const batch = batches[bi];
+                        updateAutoProgress(batch.start, batch.end);
+                        const batchPrompt = `${buildVisionBatchScopeLine(visionPages.length, batch.start, batch.end)}\n\n${userPrompt}`;
+                        const batchPayload = buildAutoExamAnalysisPayload({
+                            userPromptText: batchPrompt,
+                            visionParts: batch.pages.flatMap(p => p.parts),
+                            systemInstructionText: systemInstruction,
+                            model
+                        });
+                        try {
+                            const res = await callGeminiVisionWithRetry(batchPayload, 2, { timeoutMs: AI_VISION_BATCH_TIMEOUT_MS });
+                            batchResults.push({ start: batch.start, end: batch.end, ok: true, result: res });
+                        } catch (batchErr) {
+                            const isTimeout = Boolean(batchErr && (batchErr.code === 'AI_TIMEOUT' || /timeout/i.test(String(batchErr.message || ''))));
+                            if (batch.pages.length > 1 && isTimeout) {
+                                console.warn(`자동 등록 배치 ${batch.start}~${batch.end} 타임아웃 — 1장씩 재시도:`, batchErr);
+                                for (let pi = 0; pi < batch.pages.length; pi++) {
+                                    const page = batch.pages[pi];
+                                    const pageNo = batch.start + pi;
+                                    updateAutoProgress(pageNo, pageNo, '타임아웃 → 1장씩 재시도');
+                                    const singlePrompt = `${buildVisionBatchScopeLine(visionPages.length, pageNo, pageNo)}\n\n${userPrompt}`;
+                                    const singlePayload = buildAutoExamAnalysisPayload({
+                                        userPromptText: singlePrompt,
+                                        visionParts: page.parts,
+                                        systemInstructionText: systemInstruction,
+                                        model
+                                    });
+                                    try {
+                                        const res = await callGeminiVisionWithRetry(singlePayload, 2, { timeoutMs: AI_VISION_SINGLE_TIMEOUT_MS });
+                                        batchResults.push({ start: pageNo, end: pageNo, ok: true, result: res });
+                                    } catch (singleErr) {
+                                        batchResults.push({ start: pageNo, end: pageNo, ok: false, error: singleErr });
+                                    }
+                                    if (pi < batch.pages.length - 1) await sleepMs(AI_VISION_BATCH_PAUSE_MS);
+                                }
+                            } else {
+                                batchResults.push({ start: batch.start, end: batch.end, ok: false, error: batchErr });
+                            }
+                        }
+                        if (bi < batches.length - 1) await sleepMs(AI_VISION_BATCH_PAUSE_MS);
+                    }
+                    const mergedOutcome = mergeBatchAiResults(batchResults);
+                    if (mergedOutcome.merged) {
+                        aiResult = mergedOutcome.merged;
+                        if (mergedOutcome.failedBatches.length > 0) partialFailure = buildVisionBatchFailureSummary(mergedOutcome.failedBatches);
+                    } else {
+                        const firstFailed = mergedOutcome.failedBatches[0];
+                        aiFailure = (firstFailed && firstFailed.error) || new Error('모든 페이지 배치 판독에 실패했습니다.');
+                    }
+                } else {
+                    updateAutoProgress(1, visionPages.length);
+                    const payload = buildAutoExamAnalysisPayload({
+                        userPromptText: userPrompt,
+                        visionParts: visionPages.flatMap(p => p.parts),
+                        systemInstructionText: systemInstruction,
+                        model
+                    });
+                    aiResult = await callGeminiVisionWithRetry(payload);
+                }
+
+                if (!aiResult) throw aiFailure || new Error('AI 판독 결과가 비어 있습니다.');
+
+                autoExamAnalysis = normalizeAutoExamResult(aiResult, fileNames);
+                autoExamMeta = { model, analyzedAt: new Date().toISOString(), partialFailure };
+                hideAutoExamStatus();
+                if (!autoExamAnalysis.exams.length) {
+                    setAutoExamStatus('error', '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i>AI 판독은 되었지만 시험 회차를 찾지 못했습니다. 시험지가 흐리면 다시 판독하거나 기존 [수정] 화면을 이용해 주세요.');
+                    return;
+                }
+                renderAutoExamPreview();
+            } catch (err) {
+                const reason = (err && (err.userMessage || err.message)) || '알 수 없는 오류로 AI 판독에 실패했습니다.';
+                setAutoExamStatus('error', `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i>시험지 자동 판독에 실패했습니다 — ${escapeAiHtml(reason)}<br>잠시 후 <button type="button" onclick="runAutoExamAnalysis()" class="underline font-black text-rose-200">[다시 판독]</button>을 눌러 다시 시도하거나, 기존 학생 줄의 [수정] 버튼을 이용해 주세요.`);
+            } finally {
+                isAutoExamAnalyzing = false;
+                renderAutoExamFileList();
+            }
+        }
+
+        function normalizeAutoMatchName(s) {
+            return String(s || '').normalize('NFC').replace(/[\s.,·\-_()\[\]]/g, '').trim();
+        }
+        function normalizeAutoDetectedGrade(g) {
+            const s = String(g || '').trim();
+            const m = s.match(/중\s*([123])/);
+            if (m) return `m${m[1]}`;
+            const h = s.match(/고\s*([123])/);
+            if (h) return `g${h[1]}`;
+            const map = { '중1': 'm1', '중2': 'm2', '중3': 'm3', '고1': 'g1', '고2': 'g2', '고3': 'g3' };
+            return map[s] || '';
+        }
+        function findAutoExamStudentMatch(detectedName, detectedGrade) {
+            const students = (window.studentData || []).map(window.normalizeStudentRecord);
+            const name = normalizeAutoMatchName(detectedName);
+            const gCode = normalizeAutoDetectedGrade(detectedGrade);
+            if (!name) return { status: 'empty', ids: [] };
+            const exact = students.filter(s => normalizeAutoMatchName(s.name) === name);
+            if (exact.length === 1) {
+                const gradeMismatch = gCode && exact[0].grade && gCode !== exact[0].grade ? (exact[0].gradeLabel || '') : '';
+                return { status: 'matched', ids: [exact[0].id], gradeMismatch };
+            }
+            if (exact.length > 1) {
+                if (gCode) {
+                    const narrowed = exact.filter(s => s.grade === gCode);
+                    if (narrowed.length === 1) return { status: 'matched', ids: [narrowed[0].id], note: '동명이인 → 판독 학년으로 구분' };
+                }
+                return { status: 'ambiguous', ids: exact.map(s => s.id) };
+            }
+            const partial = students.filter(s => {
+                const n = normalizeAutoMatchName(s.name);
+                return n.length >= 2 && name.length >= 2 && (name.includes(n) || n.includes(name));
+            });
+            if (partial.length === 1) return { status: 'fuzzy', ids: [partial[0].id], detectedName };
+            if (partial.length > 1) return { status: 'ambiguous', ids: partial.map(s => s.id) };
+            return { status: 'none', ids: [] };
+        }
+        function getAutoExamSelectedStudent() {
+            const sel = document.getElementById('auto-exam-student-select');
+            if (!sel || !sel.value) return null;
+            const idNum = Number(sel.value);
+            const raw = (window.studentData || []).find(s => Number(s.id) === idNum);
+            return raw ? window.normalizeStudentRecord(raw) : null;
+        }
+
+        function buildAutoExamReasonRowHtml(item, reason) {
+            return `<div class="auto-exam-reason-row flex items-start gap-1.5">
+                <input type="text" class="auto-reason-item w-[62px] shrink-0 px-2 py-1.5 bg-navy-950 text-amber-200 border border-indigo-800 rounded-lg text-[11px] font-bold text-center" value="${escapeAiHtml(item || '')}" placeholder="21번" aria-label="문항">
+                <textarea class="auto-reason-text flex-1 min-w-0 px-2 py-1.5 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-[11px] leading-relaxed" rows="2" placeholder="오답 원인·복습 처방">${escapeAiHtml(reason || '')}</textarea>
+                <button type="button" onclick="removeAutoExamReasonRow(this)" class="w-6 h-6 mt-1 shrink-0 rounded-lg bg-rose-900/60 hover:bg-rose-700 text-rose-200 text-[11px] flex items-center justify-center" title="삭제"><i class="fa-solid fa-xmark"></i></button>
+            </div>`;
+        }
+
+        function buildAutoExamCardHtml(ex, i) {
+            const isMock = ex.examType !== 'school';
+            const wrongStr = (ex.wrongNumbers || []).map(w => String(w).replace(/번$/, '')).join(', ');
+            const reasonsHtml = (ex.itemReasons || []).map(ir => buildAutoExamReasonRowHtml(ir.item, ir.reason)).join('');
+            return `
+                <div class="auto-exam-card bg-navy-900/90 border border-indigo-800/70 rounded-2xl p-3 space-y-2.5" data-idx="${i}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-indigo-300"><i class="fa-solid fa-file-pen mr-1"></i>회차 ${i + 1}</span>
+                        <select class="auto-exam-type px-2.5 py-1.5 bg-navy-950 text-white border border-indigo-700 rounded-lg text-[11px] font-extrabold" onchange="onAutoExamTypeChange(${i})" aria-label="시험 종류">
+                            <option value="mock" ${isMock ? 'selected' : ''}>모의고사</option>
+                            <option value="school" ${!isMock ? 'selected' : ''}>내신고사</option>
+                        </select>
+                    </div>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-0.5">회차 제목</label>
+                            <input type="text" class="auto-exam-title w-full px-2.5 py-2 bg-navy-950 text-white border border-indigo-800 rounded-lg text-xs font-bold" oninput="updateAutoExamDuplicateWarnings()" value="${escapeAiHtml(ex.title || '')}" placeholder="예: 2026년 6월 모의고사 / 2026년 2학기 기말고사">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 mb-0.5">점수</label>
+                                <input type="number" step="0.5" class="auto-exam-score w-full px-2.5 py-2 bg-navy-950 text-emerald-400 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.score !== null && ex.score !== undefined ? escapeAiHtml(ex.score) : ''}" placeholder="점수 (미판독 시 입력)">
+                            </div>
+                            <div class="auto-exam-grade-wrap ${isMock ? '' : 'hidden'}">
+                                <label class="block text-[10px] font-bold text-slate-400 mb-0.5">등급 (1~9 · 모의)</label>
+                                <input type="number" min="1" max="9" step="1" class="auto-exam-grade w-full px-2.5 py-2 bg-navy-950 text-amber-300 border border-indigo-800 rounded-lg text-xs font-black" value="${ex.examGrade || ''}" placeholder="없으면 빈칸">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-0.5">오답 번호 (쉼표 구분)</label>
+                            <input type="text" class="auto-exam-wrong w-full px-2.5 py-2 bg-navy-950 text-rose-300 border border-indigo-800 rounded-lg text-xs font-bold" value="${escapeAiHtml(wrongStr)}" placeholder="예: 12, 19, 서술형 2">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-bold text-slate-400">오답 원인 (문항별)</label>
+                                <button type="button" onclick="addAutoExamReasonRow(${i})" class="px-2 py-0.5 bg-indigo-950 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 rounded-lg text-[10px] font-bold">+ 오답 원인 추가</button>
+                            </div>
+                            <div class="auto-exam-reasons space-y-1.5" data-idx="${i}">${reasonsHtml || '<p class="auto-exam-no-reason text-[10px] text-slate-500">문항별 오답 원인이 추출되지 않았습니다. 필요하면 [+ 오답 원인 추가]로 직접 적어 주세요.</p>'}</div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 mb-0.5">총평 (처방 요약)</label>
+                            <textarea class="auto-exam-prescription w-full px-2.5 py-2 bg-navy-950 text-slate-100 border border-indigo-800 rounded-lg text-[11px] leading-relaxed" rows="4" placeholder="이번 회차 총평·학습 처방">${escapeAiHtml(ex.prescriptionSummary || '')}</textarea>
+                        </div>
+                    </div>
+                    <div class="auto-exam-dup-warning hidden bg-amber-950/60 border-2 border-amber-400/70 rounded-xl p-2.5 space-y-2 text-[11px] text-amber-100">
+                        <p class="auto-exam-dup-text font-bold leading-relaxed"></p>
+                        <select class="auto-exam-dup-mode w-full px-2.5 py-2 bg-navy-950 text-amber-100 border border-amber-600/70 rounded-lg text-[11px] font-bold">
+                            <option value="update">기존 회차 업데이트 (기존 오답·분석을 이번 판독 결과로 교체)</option>
+                            <option value="append">새 회차로 추가 (같은 제목이어도 별도 회차로 하나 더 추가)</option>
+                        </select>
+                    </div>
+                </div>`;
+        }
+
+        function addAutoExamReasonRow(idx) {
+            const wrap = document.querySelector(`.auto-exam-reasons[data-idx="${idx}"]`);
+            if (!wrap) return;
+            const noReason = wrap.querySelector('.auto-exam-no-reason');
+            if (noReason) noReason.remove();
+            wrap.insertAdjacentHTML('beforeend', buildAutoExamReasonRowHtml('', ''));
+        }
+        function removeAutoExamReasonRow(btn) {
+            const row = btn && btn.closest ? btn.closest('.auto-exam-reason-row') : null;
+            if (row) row.remove();
+        }
+        function onAutoExamTypeChange(i) {
+            const card = document.querySelector(`.auto-exam-card[data-idx="${i}"]`);
+            if (!card) return;
+            const type = card.querySelector('.auto-exam-type')?.value || 'mock';
+            const wrap = card.querySelector('.auto-exam-grade-wrap');
+            if (wrap) wrap.classList.toggle('hidden', type !== 'mock');
+            if (type !== 'mock') {
+                const g = card.querySelector('.auto-exam-grade');
+                if (g) g.value = '';
+            }
+            updateAutoExamDuplicateWarnings();
+        }
+
+        function getAutoExamTitleKey(title) {
+            return String(title || '').replace(/\s+/g, '').toLowerCase();
+        }
+        function getAutoExamChronoParts(exam) {
+            const type = (exam && exam.examType === 'school') ? 'school' : 'mock';
+            const title = String((exam && exam.title) || '');
+            const yearMatch = title.match(/(20\d{2})/);
+            const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+            if (type === 'school') {
+                const parts = parseSchoolTitleParts(title, exam || {});
+                return { type, year: parts.year || year, semester: parts.semester, termExam: parts.termExam, titleKey: getAutoExamTitleKey(title) };
+            }
+            const monthMatch = title.match(/(\d{1,2})\s*월/);
+            const month = monthMatch ? parseInt(monthMatch[1], 10) : null;
+            return { type, year, month, titleKey: getAutoExamTitleKey(title) };
+        }
+        function findDuplicateAutoExamIndex(exams, incoming) {
+            const inc = getAutoExamChronoParts(incoming);
+            for (let i = 0; i < (exams || []).length; i++) {
+                const ex = exams[i];
+                const cur = getAutoExamChronoParts({
+                    examType: ex.examType || detectExamTypeFromTitle(ex.title),
+                    title: ex.title,
+                    semester: ex.semester,
+                    termExam: ex.termExam,
+                    year: ex.year,
+                    month: ex.month
+                });
+                if (cur.type !== inc.type) continue;
+                if (inc.type === 'school') {
+                    if (inc.year && cur.year && inc.year !== cur.year) continue;
+                    if (inc.semester && cur.semester && inc.semester !== cur.semester) continue;
+                    if (inc.termExam && cur.termExam && inc.termExam !== cur.termExam) continue;
+                    if (inc.year && cur.year && inc.semester && cur.semester && inc.termExam && cur.termExam) return i;
+                    if (inc.titleKey && cur.titleKey && (inc.titleKey === cur.titleKey || inc.titleKey.includes(cur.titleKey) || cur.titleKey.includes(inc.titleKey))) return i;
+                } else {
+                    if (inc.year && cur.year && inc.month && cur.month && inc.year === cur.year && inc.month === cur.month) return i;
+                    if (inc.titleKey && cur.titleKey && (inc.titleKey === cur.titleKey || (Math.min(inc.titleKey.length, cur.titleKey.length) >= 4 && (inc.titleKey.includes(cur.titleKey) || cur.titleKey.includes(inc.titleKey))))) return i;
+                }
+            }
+            return -1;
+        }
+
+        function updateAutoExamDuplicateWarnings() {
+            const selected = getAutoExamSelectedStudent();
+            const cards = Array.from(document.querySelectorAll('#auto-exam-cards .auto-exam-card'));
+            cards.forEach(card => {
+                const warn = card.querySelector('.auto-exam-dup-warning');
+                const textEl = card.querySelector('.auto-exam-dup-text');
+                if (!warn || !textEl) return;
+                const type = card.querySelector('.auto-exam-type')?.value || 'mock';
+                const title = (card.querySelector('.auto-exam-title')?.value || '').trim();
+                if (!selected || !title) { warn.classList.add('hidden'); return; }
+                const dupIdx = findDuplicateAutoExamIndex(selected.exams || [], { examType: type, title });
+                if (dupIdx === -1) { warn.classList.add('hidden'); return; }
+                const dup = selected.exams[dupIdx];
+                const scoreText = isExamScoreRecorded(dup.score) ? `${dup.score}점` : '점수 미기재';
+                textEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>기존 회차에 같은 시험이 이미 있습니다: <strong>${escapeAiHtml(dup.title || title)}</strong> (${escapeAiHtml(scoreText)}) — 덮어쓰지 않고 확인 후 저장합니다. 아래에서 <strong>기존 회차 업데이트</strong> 또는 <strong>새 회차로 추가</strong>를 골라 주세요.`;
+                warn.classList.remove('hidden');
+            });
+        }
+
+        function updateAutoExamMatchUI() {
+            const statusBox = document.getElementById('auto-exam-match-status');
+            if (!statusBox || !autoExamAnalysis) return;
+            const a = autoExamAnalysis;
+            const selected = getAutoExamSelectedStudent();
+            const match = findAutoExamStudentMatch(a.detectedStudentName, a.detectedGrade);
+            const parts = [];
+            if (selected) {
+                const examCnt = (selected.exams || []).length;
+                const isAuto = match.status === 'matched' && String(match.ids[0]) === String(selected.id);
+                parts.push(`<div class="bg-emerald-950/50 border border-emerald-500/50 rounded-xl p-2.5 text-[11px] text-emerald-100 leading-relaxed">
+                    <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i><strong>${escapeAiHtml(selected.gradeLabel || (GRADE_MAP[selected.grade] && GRADE_MAP[selected.grade].label) || '')} ${escapeAiHtml(selected.name)}</strong> 학생 매칭됨 · 기존 ${examCnt}회차 보존 · ${isAuto ? '<span class="text-emerald-300 font-bold">AI 자동 매칭</span>' : '<span class="text-amber-300 font-bold">직접 선택</span>'}
+                </div>`);
+                if (a.detectedStudentName && normalizeAutoMatchName(a.detectedStudentName) !== normalizeAutoMatchName(selected.name)) {
+                    parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>AI가 읽은 이름(<strong>${escapeAiHtml(a.detectedStudentName)}</strong>)과 선택한 학생(<strong>${escapeAiHtml(selected.name)}</strong>)이 다릅니다. 다른 학생의 시험지가 아닌지 꼭 확인해 주세요.
+                    </div>`);
+                }
+                if (match.status === 'matched' && match.gradeMismatch) {
+                    parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed"><i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>시험지에서 읽은 학년이 학생의 현재 학년(${escapeAiHtml(match.gradeMismatch)})과 다릅니다 — 확인해 주세요.</div>`);
+                }
+                if (match.status === 'fuzzy') {
+                    parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed"><i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>AI가 읽은 이름이 명단 이름과 정확히 일치하지 않아 유사 후보를 선택해 두었습니다 — 위 드롭다운에서 확인해 주세요.</div>`);
+                }
+            } else if (match.status === 'none') {
+                parts.push(`<div class="bg-amber-950/60 border border-amber-400/70 rounded-xl p-2.5 text-[11px] text-amber-100 space-y-2 leading-relaxed">
+                    <p><i class="fa-solid fa-user-plus text-amber-300 mr-1"></i>AI가 읽은 이름 <strong>'${escapeAiHtml(a.detectedStudentName)}'</strong>${a.detectedGrade ? ` (${escapeAiHtml(a.detectedGrade)})` : ''}${a.detectedSchool ? ` · ${escapeAiHtml(a.detectedSchool)}` : ''}은(는) 현재 등록된 학생 명단에 없습니다.</p>
+                    <p class="text-[10px] text-amber-200/85">동명이인·오탈자라면 위 드롭다운에서 해당 학생을 직접 선택하세요. 신입생이면 레오(SEA)에서 원클릭 등록을 먼저 해 주세요.</p>
+                    <a href="https://realtorgi.github.io/SEA/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-[11px] font-extrabold shadow"><i class="fa-solid fa-user-plus"></i> 신입생입니다 → 레오(SEA)에서 원클릭 등록</a>
+                </div>`);
+            } else if (match.status === 'ambiguous') {
+                const names = match.ids.map(id => {
+                    const s = (window.studentData || []).find(x => Number(x.id) === Number(id));
+                    return s ? `${s.gradeLabel || s.grade} ${s.name}` : '';
+                }).filter(Boolean).join(', ');
+                parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
+                    <i class="fa-solid fa-users text-amber-300 mr-1"></i>동명이인 후보가 여러 명입니다(${escapeAiHtml(names)}). 위 드롭다운에서 정확한 학생을 선택해 주세요.
+                </div>`);
+            } else if (match.status === 'fuzzy') {
+                parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-300 mr-1"></i>AI가 읽은 이름(<strong>${escapeAiHtml(a.detectedStudentName)}</strong>)이 명단 이름과 정확히 일치하지 않아 유사 후보를 선택해 두었습니다 — 위 드롭다운에서 확인해 주세요.
+                </div>`);
+            } else {
+                parts.push(`<div class="bg-amber-950/60 border border-amber-500/60 rounded-xl p-2.5 text-[11px] text-amber-100 leading-relaxed">
+                    <i class="fa-solid fa-circle-exclamation text-amber-300 mr-1"></i>AI가 학생 이름을 읽지 못했습니다. 위 드롭다운에서 학생을 직접 선택해 주세요. 신입생이면 <a href="https://realtorgi.github.io/SEA/" target="_blank" rel="noopener" class="underline font-bold text-indigo-200">레오(SEA)에서 원클릭 등록</a>을 먼저 해 주세요.
+                </div>`);
+            }
+            statusBox.innerHTML = parts.join('');
+        }
+
+        function onAutoExamStudentChange() {
+            updateAutoExamMatchUI();
+            updateAutoExamDuplicateWarnings();
+        }
+
+        function renderAutoExamWarnings() {
+            const box = document.getElementById('auto-exam-warning-box');
+            if (!box || !autoExamAnalysis) return;
+            const a = autoExamAnalysis;
+            const meta = autoExamMeta || {};
+            const warnings = [];
+            if (meta.partialFailure) {
+                warnings.push({
+                    item: `일부 페이지 판독 실패 (${meta.partialFailure.rangeText})`,
+                    reason: '실패한 페이지의 오답·점수는 누락되었을 수 있습니다 — 해당 페이지를 직접 확인하거나 다시 판독해 주세요.'
+                });
+            }
+            (a.uncertainItems || []).forEach(u => warnings.push(u));
+            buildScoreWrongConflictWarnings(a.exams.map(ex => ({
+                ...ex,
+                score: (ex.score === null || ex.score === undefined) ? '' : ex.score,
+                wrongNumbers: ex.wrongNumbers || []
+            }))).forEach(w => warnings.push(w));
+            if (!warnings.length) { box.innerHTML = ''; return; }
+            box.innerHTML = `<div class="bg-amber-950/50 border border-amber-400/60 rounded-xl p-3 space-y-1.5">
+                <p class="text-[11px] font-extrabold text-amber-200"><i class="fa-solid fa-triangle-exclamation mr-1"></i>확인 필요한 항목 ${warnings.length}건</p>
+                <ul class="list-disc pl-4 space-y-1 text-[11px] text-amber-100 leading-relaxed">
+                    ${warnings.map(w => `<li><strong class="text-rose-200">${escapeAiHtml(w.item || '문항 미상')}</strong> — ${escapeAiHtml(w.reason || '판독 불확실')}</li>`).join('')}
+                </ul>
+            </div>`;
+        }
+
+        function renderAutoExamPreview() {
+            const box = document.getElementById('auto-exam-preview');
+            if (!box || !autoExamAnalysis) return;
+            const a = autoExamAnalysis;
+            const meta = autoExamMeta || {};
+            const match = findAutoExamStudentMatch(a.detectedStudentName, a.detectedGrade);
+            const selectedId = match.ids.length ? match.ids[0] : '';
+            const order = ['m1', 'm2', 'm3', 'g1', 'g2', 'g3'];
+            const byGrade = {};
+            (window.studentData || []).map(window.normalizeStudentRecord).forEach(s => {
+                const k = order.includes(s.grade) ? s.grade : 'g1';
+                if (!byGrade[k]) byGrade[k] = [];
+                byGrade[k].push(s);
+            });
+            const studentOptions = ['<option value="">-- 학생 선택 --</option>'].concat(order.filter(k => byGrade[k] && byGrade[k].length).map(k => {
+                const label = (GRADE_MAP[k] && GRADE_MAP[k].label) || k;
+                return `<optgroup label="${k[0] === 'm' ? '중등부' : '고등부'} ${label}">${byGrade[k].map(s => `<option value="${s.id}" ${String(s.id) === String(selectedId) ? 'selected' : ''}>${label} ${escapeAiHtml(s.name)} (기존 ${(s.exams || []).length}회차)</option>`).join('')}</optgroup>`;
+            })).join('');
+
+            const detectedBits = [];
+            if (a.detectedStudentName) detectedBits.push(`<strong class="text-white">${escapeAiHtml(a.detectedStudentName)}</strong>`);
+            if (a.detectedGrade) detectedBits.push(`<span class="text-indigo-300 font-bold">${escapeAiHtml(a.detectedGrade)}</span>`);
+            if (a.detectedSchool) detectedBits.push(`<span class="text-slate-300">${escapeAiHtml(a.detectedSchool)}</span>`);
+            const detectedText = detectedBits.length ? detectedBits.join(' · ') : '<span class="text-slate-400">학생 이름 미판독</span>';
+
+            const analyzedTime = meta.analyzedAt ? String(meta.analyzedAt).slice(11, 16) : '';
+            const originBadge = meta.partialFailure
+                ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/50 text-[10px] font-bold">부분 판독 · ${escapeAiHtml(meta.partialFailure.rangeText)} 실패</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/50 text-[10px] font-bold"><i class="fa-solid fa-robot mr-1"></i>AI 판독 · ${escapeAiHtml(meta.model || AI_DEFAULT_MODEL)}${analyzedTime ? ` · ${analyzedTime}` : ''}</span>`;
+
+            box.innerHTML = `
+                <div class="bg-navy-950/95 border-2 border-emerald-500/50 rounded-2xl p-3 sm:p-4 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shrink-0"><i class="fa-solid fa-clipboard-check"></i></span>
+                            <div class="min-w-0">
+                                <h4 class="font-extrabold text-sm text-white">AI 판독 미리보기 — 확인·수정 후 저장하세요</h4>
+                                <p class="text-[10px] text-slate-400">칸을 눌러 바로 고칠 수 있습니다. 저장 전 꼭 확인해 주세요.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${originBadge}
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold">시험 ${a.exams.length}회차 추출</span>
+                        </div>
+                    </div>
+
+                    <div id="auto-exam-warning-box" class="space-y-1.5"></div>
+
+                    <div class="bg-navy-900/80 border border-indigo-900/70 rounded-xl p-3 space-y-2">
+                        <p class="text-[11px] text-slate-300 leading-relaxed"><i class="fa-solid fa-user-graduate text-indigo-400 mr-1"></i>AI가 읽은 학생: ${detectedText}</p>
+                        <label class="block text-[11px] font-extrabold text-slate-100"><i class="fa-solid fa-users text-purple-400 mr-1"></i>학생 매칭 <span class="text-rose-400">*</span></label>
+                        <select id="auto-exam-student-select" onchange="onAutoExamStudentChange()" class="w-full px-3 py-2.5 bg-navy-950 text-white border border-indigo-700 rounded-xl text-xs font-bold focus:outline-none focus:ring-1 focus:ring-emerald-400">
+                            ${studentOptions}
+                        </select>
+                        <div id="auto-exam-match-status" class="space-y-2"></div>
+                    </div>
+
+                    <div id="auto-exam-cards" class="space-y-3">${a.exams.map((ex, i) => buildAutoExamCardHtml(ex, i)).join('')}</div>
+
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                        <button type="button" id="auto-exam-save-btn" onclick="saveAutoExamRegistration()" class="flex-1 px-5 py-3 bg-gradient-to-r from-emerald-600 via-emerald-500 to-indigo-600 hover:from-emerald-500 hover:to-indigo-500 text-white rounded-2xl text-xs sm:text-sm font-black shadow-xl transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> 저장 및 보고
+                        </button>
+                        <button type="button" onclick="cancelAutoExamRegistration()" class="px-4 py-3 bg-navy-900 hover:bg-navy-800 border border-slate-700 text-slate-300 rounded-2xl text-xs font-bold transition">취소</button>
+                        <button type="button" onclick="runAutoExamAnalysis()" class="px-4 py-3 bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-700 text-indigo-200 rounded-2xl text-xs font-bold transition"><i class="fa-solid fa-rotate mr-1"></i>다시 판독</button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-relaxed"><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i>저장하면 선택한 학생의 기존 회차·분석·처방전·비밀번호(pin)는 그대로 보존한 채 새 회차가 누적되며, SEA 통합 보고함으로 자동 보고됩니다.</p>
+                </div>`;
+            box.classList.remove('hidden');
+            renderAutoExamWarnings();
+            updateAutoExamMatchUI();
+            updateAutoExamDuplicateWarnings();
+        }
+
+        function collectAutoExamPreview() {
+            const selected = getAutoExamSelectedStudent();
+            const cards = Array.from(document.querySelectorAll('#auto-exam-cards .auto-exam-card'));
+            const exams = cards.map((card, i) => {
+                const examType = card.querySelector('.auto-exam-type')?.value === 'school' ? 'school' : 'mock';
+                const title = (card.querySelector('.auto-exam-title')?.value || '').trim();
+                const scoreRaw = String(card.querySelector('.auto-exam-score')?.value ?? '').trim();
+                const scoreNum = parseFloat(scoreRaw);
+                const hasScore = scoreRaw !== '' && Number.isFinite(scoreNum) && scoreNum >= 0 && scoreNum <= 100;
+                const gradeRaw = String(card.querySelector('.auto-exam-grade')?.value ?? '').trim();
+                const gradeNum = Number(gradeRaw);
+                const hasGrade = examType === 'mock' && gradeRaw !== '' && Number.isInteger(gradeNum) && gradeNum >= 1 && gradeNum <= 9;
+                const invalidGrade = examType === 'mock' && gradeRaw !== '' && !hasGrade;
+                const wrongRaw = card.querySelector('.auto-exam-wrong')?.value || '';
+                const wrongNumbers = [];
+                wrongRaw.split(/[,;/]+/).forEach(part => {
+                    const norm = normalizeWrongToken(part);
+                    if (norm !== null && !wrongNumbers.some(x => String(x) === String(norm))) wrongNumbers.push(norm);
+                });
+                const originalReasons = (autoExamAnalysis && autoExamAnalysis.exams[i] && Array.isArray(autoExamAnalysis.exams[i].itemReasons)) ? autoExamAnalysis.exams[i].itemReasons : [];
+                const allowed = new Set(wrongNumbers.map(wrongItemKey));
+                const itemReasons = sanitizeItemReasons(Array.from(card.querySelectorAll('.auto-exam-reason-row')).map(row => {
+                    const item = (row.querySelector('.auto-reason-item')?.value || '').trim();
+                    const reason = (row.querySelector('.auto-reason-text')?.value || '').trim();
+                    if (!item && !reason) return null;
+                    const ev = originalReasons.find(r => wrongItemKey(r.item) === wrongItemKey(item) || String(r.item).replace(/\s/g, '') === String(item).replace(/\s/g, ''));
+                    return { item: item || '문항 미상', reason: reason || '오답 원인 미기재', ...(ev && ev.markEvidence ? { markEvidence: ev.markEvidence } : {}) };
+                }).filter(Boolean)).filter(ir => allowed.has(wrongItemKey(ir.item)));
+                const prescriptionSummary = (card.querySelector('.auto-exam-prescription')?.value || '').trim();
+                const dupWarn = card.querySelector('.auto-exam-dup-warning');
+                const dupMode = (dupWarn && !dupWarn.classList.contains('hidden')) ? (card.querySelector('.auto-exam-dup-mode')?.value || 'update') : 'append';
+                return { examType, title, score: hasScore ? scoreNum : 0, hasScore, examGrade: hasGrade ? gradeNum : null, invalidGrade, wrongNumbers, itemReasons, prescriptionSummary, dupMode };
+            });
+            return { selected, exams };
+        }
+
+        function extractAutoTeacherHint(memo) {
+            const m = String(memo || '').match(/선생님 추가 보완 지도사항\s*:\s*(.+)/);
+            return m ? m[1].trim() : '';
+        }
+
+        async function saveAutoExamRegistration() {
+            if (isAutoExamAnalyzing) { showToast('AI 판독이 진행 중입니다. 끝나면 저장해 주세요.', 'info'); return; }
+            if (isAutoExamSaving) return;
+            if (!autoExamAnalysis) { showToast('먼저 시험지를 올려 AI 판독을 실행해 주세요.', 'error'); return; }
+            const collected = collectAutoExamPreview();
+            const selected = collected.selected;
+            if (!selected) {
+                showToast('학생을 선택해 주세요. 신입생이면 레오(SEA)에서 원클릭 등록을 먼저 해 주세요.', 'error');
+                const selEl = document.getElementById('auto-exam-student-select');
+                if (selEl) { try { selEl.focus(); selEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+                return;
+            }
+            if (!collected.exams.length) { showToast('저장할 시험 회차가 없습니다.', 'error'); return; }
+            if (collected.exams.some(e => !e.title)) { showToast('비어 있는 회차 제목을 입력해 주세요.', 'error'); return; }
+            const badGrade = collected.exams.find(e => e.invalidGrade);
+            if (badGrade) { showToast(`${badGrade.title}의 등급은 1~9 사이 숫자로 입력해 주세요. (없으면 빈칸)`, 'error'); return; }
+            const missingScore = collected.exams.find(e => !e.hasScore);
+            if (missingScore) { showToast(`${missingScore.title}의 점수를 입력해 주세요. (AI가 점수를 읽지 못했으면 직접 입력)`, 'error'); return; }
+
+            const idx = (window.studentData || []).findIndex(s => Number(s.id) === Number(selected.id));
+            if (idx === -1) { showToast('선택한 학생 기록을 찾을 수 없습니다. 새로고침 후 다시 시도해 주세요.', 'error'); return; }
+
+            isAutoExamSaving = true;
+            const saveBtn = document.getElementById('auto-exam-save-btn');
+            const origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 저장 및 자동 보고 중…'; }
+            try {
+                const prevNorm = window.normalizeStudentRecord(window.studentData[idx]);
+                const gradeLabel = prevNorm.gradeLabel || (GRADE_MAP[prevNorm.grade] && GRADE_MAP[prevNorm.grade].label) || '고1';
+                const nowIso = new Date().toISOString();
+                const fileNames = (autoExamAnalysis && autoExamAnalysis.fileNames) || [];
+                const existingExams = JSON.parse(JSON.stringify(prevNorm.exams || []));
+                const savedSummaries = [];
+                let changedMock = false, changedSchool = false;
+
+                collected.exams.forEach(ex => {
+                    const examObj = {
+                        examType: ex.examType,
+                        title: ex.title,
+                        score: ex.score,
+                        wrongNumbers: ex.wrongNumbers,
+                        ...(ex.examType === 'mock' && ex.examGrade ? { examGrade: ex.examGrade } : {}),
+                        ...(ex.itemReasons.length ? { itemReasons: ex.itemReasons } : {}),
+                        ...(ex.prescriptionSummary ? { prescriptionSummary: ex.prescriptionSummary } : {}),
+                        ...(fileNames.length ? { fileNames } : {}),
+                        analysisOrigin: 'ai',
+                        analyzedAt: nowIso
+                    };
+                    const dupIdx = findDuplicateAutoExamIndex(existingExams, examObj);
+                    let actionLabel = '새 회차 추가';
+                    if (dupIdx !== -1 && ex.dupMode === 'update') {
+                        const prevEx = existingExams[dupIdx] || {};
+                        const merged = { ...prevEx, ...examObj, id: prevEx.id || (dupIdx + 1) };
+                        if (!('examGrade' in examObj) && prevEx.examGrade !== undefined && prevEx.examGrade !== null && prevEx.examGrade !== '') merged.examGrade = prevEx.examGrade;
+                        existingExams[dupIdx] = merged;
+                        actionLabel = '기존 회차 업데이트';
+                    } else {
+                        const maxId = existingExams.reduce((m, e) => Math.max(m, Number(e && e.id) || 0), 0);
+                        existingExams.push({ ...examObj, id: maxId + 1 });
+                        actionLabel = dupIdx !== -1 ? '새 회차로 추가' : '새 회차 추가';
+                    }
+                    if (ex.examType === 'school') changedSchool = true; else changedMock = true;
+                    savedSummaries.push(`[${ex.examType === 'school' ? '내신고사' : '모의고사'}] ${ex.title} · ${ex.score}점${ex.examGrade ? ` (${ex.examGrade}등급)` : ''} · 오답 ${ex.wrongNumbers.length}개 · ${actionLabel}`);
+                });
+
+                let mockMemo = prevNorm.mockMemo || '';
+                let schoolMemo = prevNorm.schoolMemo || '';
+                if (changedMock) {
+                    const mockExams = existingExams.filter(e => (e.examType || detectExamTypeFromTitle(e.title)) === 'mock');
+                    mockMemo = buildMockOnlyDiagnosticReport(prevNorm.name, gradeLabel, mockExams, extractAutoTeacherHint(prevNorm.mockMemo));
+                }
+                if (changedSchool) {
+                    const schoolExams = existingExams.filter(e => (e.examType || detectExamTypeFromTitle(e.title)) === 'school');
+                    schoolMemo = buildSchoolOnlyDiagnosticReport(prevNorm.name, gradeLabel, schoolExams, extractAutoTeacherHint(prevNorm.schoolMemo));
+                }
+
+                const updatedStudent = window.normalizeStudentRecord({
+                    ...prevNorm,
+                    mockMemo,
+                    schoolMemo,
+                    memo: [mockMemo, schoolMemo].filter(Boolean).join('\n\n'),
+                    exams: existingExams
+                });
+
+                window.studentData[idx] = updatedStudent;
+                saveDataToStorage(false);
+
+                let cloudOk = false;
+                let reported = false;
+                try {
+                    if (window.FB_SERVICE && window.FB_SERVICE.isConnected && window.FB_SERVICE.currentUser) {
+                        cloudOk = await window.FB_SERVICE.saveStudentToCloud(updatedStudent);
+                        if (cloudOk && window.SEA_COMPANY_EVENTS && typeof window.SEA_COMPANY_EVENTS.send === 'function') {
+                            const eventPayload = buildPatternExamEventPayload(updatedStudent, {
+                                existedBefore: true,
+                                wasEdit: true,
+                                prevExamCount: prevNorm.exams.length
+                            });
+                            const sent = await window.SEA_COMPANY_EVENTS.send(eventPayload);
+                            reported = sent !== false;
+                        }
+                    }
+                } catch (persistErr) {
+                    console.warn('자동 등록 클라우드 저장/보고 오류:', persistErr && (persistErr.message || persistErr));
+                }
+
+                window.renderTeacherDashboard();
+
+                if (!cloudOk) {
+                    showToast('기기에 임시 저장되었지만 클라우드 동기화에 실패했습니다. 인터넷 연결을 확인하고 [저장 및 보고]를 다시 눌러 주세요.', 'error');
+                    return;
+                }
+
+                // 성공: 첨부·미리보기 정리 후 저장 완료 안내
+                clearTimeout(autoExamAnalyzeTimer);
+                autoExamFiles = [];
+                autoExamAnalysis = null;
+                autoExamMeta = null;
+                hideAutoExamPreview();
+                hideAutoExamStatus();
+                renderAutoExamFileList();
+                const notice = document.getElementById('auto-exam-saved-notice');
+                if (notice) {
+                    notice.className = 'bg-emerald-950/70 border-2 border-emerald-500/60 rounded-2xl p-3.5 space-y-1.5 text-[11px] text-emerald-50 leading-relaxed';
+                    notice.innerHTML = `<p class="font-extrabold text-emerald-200 text-xs"><i class="fa-solid fa-circle-check mr-1.5"></i>저장 및 자동 보고 완료 — ${escapeAiHtml(gradeLabel)} ${escapeAiHtml(prevNorm.name)}</p>
+                        <ul class="list-disc pl-4 space-y-0.5">${savedSummaries.map(s => `<li>${escapeAiHtml(s)}</li>`).join('')}</ul>
+                        <p class="text-[10px] text-emerald-200/85">기존 ${prevNorm.exams.length}회차 → 총 ${updatedStudent.exams.length}회차 · 기존 회차·분석·비밀번호(pin) 보존${reported ? ' · SEA 통합 보고함 자동 보고됨(알렉스 매니저)' : ' · ⚠ SEA 보고함 전송은 확인되지 않았습니다'}</p>`;
+                    notice.classList.remove('hidden');
+                }
+                showToast(`${prevNorm.name} 학생에게 저장하고 SEA 보고함으로 자동 보고했습니다.`, 'success');
+            } finally {
+                isAutoExamSaving = false;
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+            }
+        }
+
+        function cancelAutoExamRegistration() {
+            if (isAutoExamSaving) return;
+            clearTimeout(autoExamAnalyzeTimer);
+            autoExamFiles = [];
+            autoExamAnalysis = null;
+            autoExamMeta = null;
+            hideAutoExamPreview();
+            hideAutoExamStatus();
+            hideAutoExamSavedNotice();
+            renderAutoExamFileList();
+            showToast('자동 등록 미리보기를 취소했습니다. 저장된 데이터는 변경되지 않았습니다.', 'info');
         }
 
         function showToast(message, type = 'info') {
